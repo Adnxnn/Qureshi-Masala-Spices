@@ -1,7 +1,7 @@
 import type { PromoCode } from '@/types'
 
 // Minimum merchandise total after discounts; delivery is quoted separately.
-export const MINIMUM_ORDER_AMOUNT = 399
+export const MINIMUM_ORDER_AMOUNT = 299
 
 // Helper function to calculate discount amount from promo code
 export const calculateDiscount = (subtotal: number, promoCode: PromoCode | null): number => {
