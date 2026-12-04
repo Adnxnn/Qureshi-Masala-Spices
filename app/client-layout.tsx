@@ -10,11 +10,18 @@ import { getCurrentUser } from '@/lib/actions'
 import type { User as UserType } from '@/types'
 import Header from '@/components/site/Header'
 import Footer from '@/components/site/Footer'
+import PreviewBar from '@/components/site/PreviewBar'
+import { SiteConfigProvider } from '@/lib/site-config-client'
+import type { ConfigValues } from '@/lib/config-registry'
 
 export default function ClientLayout({
   children,
+  siteConfig,
+  preview,
 }: {
   children: React.ReactNode
+  siteConfig: ConfigValues
+  preview: boolean
 }) {
   const pathname = usePathname()
   const [user, setUser] = useState<UserType | null>(null)
@@ -33,12 +40,14 @@ export default function ClientLayout({
   }
 
   if (isAdmin) {
-    return <>{children}</>
+    return <SiteConfigProvider value={siteConfig}>{children}</SiteConfigProvider>
   }
 
   return (
+    <SiteConfigProvider value={siteConfig}>
     <CartNotificationsProvider>
       <FavoritesFeedbackProvider>
+      {preview && <PreviewBar />}
       <Header user={user} />
 
       <main id="main-content" tabIndex={-1} className="customer-site min-h-screen w-full">
@@ -50,5 +59,6 @@ export default function ClientLayout({
       <Footer />
       </FavoritesFeedbackProvider>
     </CartNotificationsProvider>
+    </SiteConfigProvider>
   )
 }

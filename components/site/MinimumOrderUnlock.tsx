@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import { useCart } from '@/lib/cart'
 import { useCartNotifications } from '@/lib/cart-notifications'
-import { calculateOrderTotal, MINIMUM_ORDER_AMOUNT } from '@/lib/utils'
+import { calculateOrderTotal } from '@/lib/utils'
+import { useSiteConfig } from '@/lib/site-config-client'
 import styles from './MinimumOrderUnlock.module.css'
 
 function orderTotal() {
@@ -17,6 +18,7 @@ export default function MinimumOrderUnlock() {
   const { notifications } = useCartNotifications()
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
+  const MINIMUM_ORDER_AMOUNT = useSiteConfig().business.minimum_order_amount
 
   useEffect(() => {
     let previous = orderTotal()

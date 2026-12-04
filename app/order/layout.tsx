@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getStoreSettings } from '@/lib/store-settings'
-import { SITE } from '@/lib/site-config'
+import { getSiteConfig } from '@/lib/site-config-server'
 
 export const metadata: Metadata = { title: 'Your Cart & Order', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
@@ -12,6 +12,7 @@ export default async function OrderLayout({ children }: { children: React.ReactN
   const settings = await getStoreSettings()
 
   if (settings.accepting_orders) return children
+  const business = await getSiteConfig('business')
 
   return (
     <section className="flex min-h-[70vh] items-center justify-center px-6 py-32">
@@ -24,7 +25,7 @@ export default async function OrderLayout({ children }: { children: React.ReactN
         <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link href="/shop" className="royal-button">Browse our spices</Link>
           <a
-            href={`https://wa.me/${SITE.whatsappNumber}`}
+            href={`https://wa.me/${business.whatsapp_number}`}
             target="_blank"
             rel="noopener noreferrer"
             className="text-sm text-white/70 underline-offset-4 hover:text-gold hover:underline"

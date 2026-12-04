@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Toaster } from 'react-hot-toast'
 import './globals.css'
 import ClientLayout from './client-layout'
+import { getSiteConfigs } from '@/lib/site-config-server'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.qmsfoods.in'),
@@ -15,11 +16,12 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { preview, ...siteConfig } = await getSiteConfigs()
   return (
     <html lang="en" className="bg-black">
       <body className="bg-black text-cream antialiased">
-        <ClientLayout>{children}</ClientLayout>
+        <ClientLayout siteConfig={siteConfig} preview={preview}>{children}</ClientLayout>
         <Toaster
           position="top-center"
           toastOptions={{

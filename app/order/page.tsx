@@ -11,11 +11,11 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, Gift, MapPin, MessageCircle
 import { useCart } from "@/lib/cart";
 import { getCheckoutOptions, getCurrentUser, placeOrder, updateUserProfile, validateAndApplyPromoCode } from "@/lib/actions";
 import { openCashfreeCheckout } from "@/lib/cashfree-client";
-import { calculateOrderTotal, MINIMUM_ORDER_AMOUNT } from "@/lib/utils";
+import { calculateOrderTotal } from "@/lib/utils";
+import { useSiteConfig } from "@/lib/site-config-client";
 import type { CartItem, PlaceOrderPayload, PromoCode, User } from "@/types";
 import styles from "./OrderPage.module.css";
 
-const WHATSAPP_NUMBER = "918762117816";
 const checkoutSchema = z.object({
   customer_name: z.string().trim().min(2, "Please enter your name"),
   customer_phone: z.string().trim().regex(/^\+?[0-9\s-]{10,16}$/, "Enter a valid phone number").refine(value => value.replace(/\D/g, "").length >= 10, "Enter a valid phone number"),
@@ -86,6 +86,9 @@ function OrderSuccess({ orderId, orderItems, orderTotals, openWhatsApp }: {
 }
 
 export default function OrderPage() {
+  const { business } = useSiteConfig();
+  const MINIMUM_ORDER_AMOUNT = business.minimum_order_amount;
+  const WHATSAPP_NUMBER = business.whatsapp_number;
   const {
     items,
     updateQty,

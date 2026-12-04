@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { adminGetOrders, adminGetProducts } from '@/lib/admin-actions'
+import { adminGetPendingApprovals } from '@/lib/config-actions'
+import { requireAdminContext } from '@/lib/admin-auth'
+import { can } from '@/lib/permissions'
 import type { OrderStatus } from '@/types'
 
 export const dynamic = 'force-dynamic'
@@ -18,9 +21,12 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
 }
 
 export default async function AdminDashboard() {
-  const [orders, products] = await Promise.all([
-    adminGetOrders(),
-    adminGetProducts(),
+  const { actor } = await requireAdminContext('dashboard')
+  const showOrders = can(actor.role, 'orders')
+  const [orders, products, approvals] = await Promise.all([
+    showOrders ? adminGetOrders() : Promise.resolve([]),
+    can(actor.role, 'products') ? adminGetProducts() : Promise.resolve([]),
+    adminGetPendingApprovals(),
   ])
 
   const totalRevenue = orders
@@ -62,6 +68,25 @@ export default async function AdminDashboard() {
         </h1>
       </div>
 
+      {approvals.length > 0 && (
+        <section className="mb-6 rounded-[2px] border border-gold/30 bg-gold/10 p-4">
+          <h2 className="mb-2 text-sm font-semibold text-gold">Waiting for your approval</h2>
+          <ul className="space-y-1 text-sm text-white/80">
+            {approvals.map((item) => (
+              <li key={item.key}>
+                <Link href={`/admin/site-settings#${item.key}`} className="underline-offset-4 hover:underline">{item.label}</Link>
+                <span className="text-white/45"> · draft by {item.updated_by_email ?? 'a team member'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!showOrders && (
+        <p className="mb-6 text-sm text-white/55">Use the menu to manage the parts of the store your role can access.</p>
+      )}
+
+      {showOrders && <>
       <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:mb-10">
         {stats.map((stat) => (
           <section
@@ -183,6 +208,7 @@ export default async function AdminDashboard() {
           </div>
         ) : null}
       </section>
+      </>}
     </div>
   )
 }

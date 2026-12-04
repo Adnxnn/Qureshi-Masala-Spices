@@ -77,18 +77,24 @@ export default function AdminOrdersPage() {
   const [updating, setUpdating] = useState<{ id: string; status: OrderStatus } | null>(null)
   const [showUnpaid, setShowUnpaid] = useState(false)
   const [paymentBusy, setPaymentBusy] = useState<string | null>(null)
+  // ?q= from admin search links. null until read, so we don't load twice.
+  const [query, setQuery] = useState<string | null>(null)
+  useEffect(() => {
+    setQuery(new URLSearchParams(window.location.search).get('q') ?? '')
+  }, [])
 
   const fetchOrders = useCallback(async () => {
+    if (query === null) return
     try {
       setError('')
-      const fetchedOrders = await adminGetOrders('', showUnpaid)
+      const fetchedOrders = await adminGetOrders(query, showUnpaid)
       setOrders(fetchedOrders)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load orders.')
     } finally {
       setLoading(false)
     }
-  }, [showUnpaid])
+  }, [showUnpaid, query])
 
   const handleRefund = async (order: OrderWithItems) => {
     const amount = Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')
@@ -174,6 +180,13 @@ export default function AdminOrdersPage() {
           </label>
         </div>
       </div>
+
+      {query && (
+        <p className="mb-4 text-sm text-white/60">
+          Showing orders matching “{query}”.{' '}
+          <button type="button" className="text-gold underline-offset-4 hover:underline" onClick={() => { window.history.replaceState(null, '', '/admin/orders'); setQuery('') }}>Show all orders</button>
+        </p>
+      )}
 
       {error && (
         <div className="mb-6 rounded border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">

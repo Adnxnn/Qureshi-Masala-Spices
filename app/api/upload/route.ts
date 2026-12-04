@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerSupabaseClient } from '@/lib/supabaseServer'
+import { getAdminContext } from '@/lib/admin-auth'
+import { can, type Permission } from '@/lib/permissions'
 
 const BUCKET_NAME = 'product-images'
 const MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -37,33 +38,21 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const supabase = createServerSupabaseClient()
+    const admin = await getAdminContext()
 
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
-
-    if (userError || !user) {
+    if (!admin) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Please sign in to upload an image.',
+          error: 'Please sign in as an admin to upload an image.',
         },
         { status: 401 }
       )
     }
 
-    const {
-      data: userProfile,
-      error: profileError,
-    } = await supabase
-      .from('users')
-      .select('is_admin')
-      .eq('id', user.id)
-      .single()
+    const supabase = admin.supabase
 
-    if (profileError || !userProfile?.is_admin) {
+    if (!['products', 'recipes', 'homepage'].some((permission) => can(admin.actor.role, permission as Permission))) {
       return NextResponse.json(
         {
           success: false,

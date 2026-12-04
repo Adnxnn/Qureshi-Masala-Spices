@@ -3,13 +3,16 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@supabase/supabase-js'
 import type { CartItem, User, OrderWithItems, PlaceOrderPayload, Product, ProductVariant, Database, PromoCode } from '@/types'
 import { createServerSupabaseClient } from './supabaseServer'
-import { calculateOrderTotal, MINIMUM_ORDER_AMOUNT } from './utils'
+import { calculateOrderTotal } from './utils'
+import { getSiteConfig } from './site-config-server'
 import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
 import { sendOrderEmails } from './order-emails'
 import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
-import { PAYMENT_WINDOW_MINUTES, syncOrderPayment } from './payments'
+import { syncOrderPayment } from './payments'
+import { requireAdminContext } from './admin-auth'
+import { logActivity } from './activity'
 
 // ============================================
 // ADMIN SUPABASE CLIENT (for orders bypassing RLS)
@@ -177,19 +180,10 @@ export async function getProductBySlug(slug: string) {
 
 // Admin functions (the rest live in lib/admin-actions.ts, which enforces admin access)
 export async function adminUpdateProductImage(productId: string, imageUrl: string) {
-  const supabase = createServerSupabaseClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('You must be signed in.')
-
-  const { data: profile } = await supabase
-    .from('users')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-  if (!profile?.is_admin) throw new Error('You are not authorised to perform this action.')
-
+  const { supabase, actor } = await requireAdminContext('products')
   const { error } = await supabase.from('products').update({ image_url: imageUrl }).eq('id', productId)
   if (error) throw new Error(error.message)
+  await logActivity(actor, { action: 'update', entityType: 'product', entityId: productId, summary: 'Changed a product image', after: { image_url: imageUrl } })
   revalidatePath('/admin/products')
   revalidatePath('/')
 }
@@ -588,7 +582,8 @@ export async function placeOrder(
       return { success: false, error: 'Add some spices to your bag before ordering.' }
     }
 
-    const storeSettings = await getStoreSettings()
+    const [storeSettings, business] = await Promise.all([getStoreSettings(), getSiteConfig('business')])
+    const MINIMUM_ORDER_AMOUNT = business.minimum_order_amount
     if (!storeSettings.accepting_orders) {
       return {
         success: false,
@@ -705,7 +700,7 @@ export async function placeOrder(
     }
 
     if (prepaid) {
-      const expiresAt = new Date(Date.now() + PAYMENT_WINDOW_MINUTES * 60 * 1000)
+      const expiresAt = new Date(Date.now() + business.payment_window_minutes * 60 * 1000)
       // Store the promo usage on the order so an unpaid order can release it.
       await (adminSupabase as any)
         .from('orders')

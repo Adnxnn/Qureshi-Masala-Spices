@@ -1,11 +1,12 @@
 import Link from 'next/link'
-import { SITE } from '@/lib/site-config'
+import { getSiteConfig } from '@/lib/site-config-server'
 import type { Metadata } from 'next'
 export const metadata: Metadata = { title: 'Terms, Delivery & Returns', alternates: { canonical: '/terms' } }
 
 const LAST_UPDATED = 'September 29, 2026'
 
-export default function TermsAndConditionsPage() {
+export default async function TermsAndConditionsPage() {
+  const { contact_email } = await getSiteConfig('business')
   return (
     <div className="royal-page royal-grain min-h-screen pb-20 pt-8">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -138,7 +139,7 @@ export default function TermsAndConditionsPage() {
             <p className="mb-4">If you have any questions about these Terms and Conditions, please contact us:</p>
             <div className="space-y-2">
               <p>
-                Email: <Link href={`mailto:${SITE.email}`} className="text-gold hover:underline">{SITE.email}</Link>
+                Email: <Link href={`mailto:${contact_email}`} className="text-gold hover:underline">{contact_email}</Link>
               </p>
               <p>
                 Phone: <Link href="tel:+918762117816" className="text-gold hover:underline">+91 87621 17816</Link>

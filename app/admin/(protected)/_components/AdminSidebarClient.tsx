@@ -11,6 +11,10 @@ import {
   ChefHat,
   Settings,
   Sparkles,
+  SlidersHorizontal,
+  Users,
+  History,
+  Search,
   ExternalLink,
   Menu,
   X,
@@ -24,6 +28,9 @@ type AdminIconName =
   | 'promos'
   | 'homepage'
   | 'settings'
+  | 'site'
+  | 'team'
+  | 'activity'
 
 interface AdminSidebarClientProps {
   navItems: {
@@ -31,6 +38,9 @@ interface AdminSidebarClientProps {
     label: string
     icon: AdminIconName
   }[]
+  roleLabel: string
+  email: string
+  canSearch: boolean
 }
 
 const iconMap = {
@@ -41,10 +51,16 @@ const iconMap = {
   promos: Tag,
   homepage: Sparkles,
   settings: Settings,
+  site: SlidersHorizontal,
+  team: Users,
+  activity: History,
 }
 
 export default function AdminSidebarClient({
   navItems,
+  roleLabel,
+  email,
+  canSearch,
 }: AdminSidebarClientProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isDesktop, setIsDesktop] = useState(false)
@@ -133,6 +149,16 @@ export default function AdminSidebarClient({
           </button>
         </div>
 
+        {canSearch && (
+          <form action="/admin/search" className="border-b border-white/10 p-3 md:p-4" role="search">
+            <label htmlFor="admin-search" className="sr-only">Search orders, products, customers</label>
+            <div className="flex items-center gap-2 rounded-[2px] border border-white/10 bg-black px-3">
+              <Search size={16} className="text-white/40" aria-hidden="true" />
+              <input id="admin-search" name="q" type="search" placeholder="Search everything…" tabIndex={mobileNavigationHidden ? -1 : undefined} className="min-h-11 w-full bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none" />
+            </div>
+          </form>
+        )}
+
         <nav className="flex-1 space-y-1 overflow-y-auto p-3 md:p-4">
           {navItems.map(({ href, label, icon }) => {
             const Icon = iconMap[icon]
@@ -162,6 +188,7 @@ export default function AdminSidebarClient({
         </nav>
 
         <div className="border-t border-white/10 p-3 md:p-4">
+          <p className="mb-2 truncate px-4 text-xs text-white/40" title={email}>{email} · <span className="text-gold">{roleLabel}</span></p>
           <Link
             href="/"
             tabIndex={mobileNavigationHidden ? -1 : undefined}

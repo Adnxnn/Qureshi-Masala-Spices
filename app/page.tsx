@@ -12,6 +12,7 @@ import DealOfTheDay from '@/components/site/DealOfTheDay'
 import HomeProcess from '@/components/site/HomeProcess'
 import HomeReviews from '@/components/site/HomeReviews'
 import { getActiveDeal, getStoreSettings } from '@/lib/store-settings'
+import { getSiteConfig } from '@/lib/site-config-server'
 import { getPublishedReviews } from '@/lib/reviews'
 import { isBestSeller } from '@/lib/product-utils'
 
@@ -26,6 +27,7 @@ const categories = [
 
 export default async function HomePage() {
   const [products, recipes, settings, reviews] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings(), getPublishedReviews()])
+  const features = await getSiteConfig('features')
   const available = products.filter(product => product.is_active && product.stock_qty > 0 && product.variants.length > 0)
   const bestsellers = available.filter(isBestSeller)
   const selection = (bestsellers.length > 0 ? bestsellers : available).slice(0, 4)
@@ -63,9 +65,9 @@ export default async function HomePage() {
       <div><span className={styles.serviceNumber}>03</span><MessageCircle size={19} /><span>{prepaid ? 'Pay securely online' : 'Confirm personally on WhatsApp'}</span></div>
     </div>
 
-    {deal && dealProduct && <DealOfTheDay product={dealProduct} deal={deal} />}
+    {features.show_deal_section && deal && dealProduct && <DealOfTheDay product={dealProduct} deal={deal} />}
 
-    <SpiceFinder />
+    {features.show_spice_finder && <SpiceFinder />}
     <section id="collection" className={styles.section}>
       <div className={styles.container}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>The collection</p><h2>A flavour for<br /><em>every kind of cook.</em></h2></div><p>Weeknight comfort. Weekend feasts. Find the spices that belong in your kitchen.</p></div>
@@ -73,7 +75,7 @@ export default async function HomePage() {
       </div>
     </section>
 
-    {selection.length > 0 && <section className={styles.selectionSection}>
+    {features.show_bestsellers_section && selection.length > 0 && <section className={styles.selectionSection}>
       <div className={styles.container}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{bestsellers.length > 0 ? 'Bestsellers' : 'Meet your next kitchen staple'}</p><h2>{bestsellers.length > 0 ? <>Tried once,<br /><em>reordered forever.</em></> : <>Ready for <em>your table.</em></>}</h2></div><Link href="/shop" className={styles.textLink}>Shop the full collection <ArrowUpRight size={18} /></Link></div>
         <ProductGrid products={selection} />
@@ -82,16 +84,16 @@ export default async function HomePage() {
 
     <SpiceToSupper pairs={supperPairs} />
 
-    <HomeProcess steps={settings.process_steps} />
+    {features.show_process_section && <HomeProcess steps={settings.process_steps} />}
 
     <section className={styles.storySection}>
       <div className={styles.storyVisual}><HomeStoryFilm /><span>Food connects us.</span><Link href="/our-story" className={styles.storyFilmLink}>Watch our story <ArrowUpRight size={16} /></Link></div>
       <div className={styles.storyCopy}><p className={styles.eyebrow}>More than a meal</p><h2>Some stories<br />are told<br /><em>through flavour.</em></h2><p>A familiar aroma. A recipe passed around the family. One more serving shared across the table. These are the moments that inspire QMS.</p><p>We believe the right blend is the beginning of a meal worth remembering.</p><Link href="/our-story" className={styles.outlineButton}>Meet QMS <ArrowUpRight size={18} /></Link></div>
     </section>
 
-    <HomeReviews reviews={reviews} />
+    {features.show_reviews_section && <HomeReviews reviews={reviews} />}
 
-    {recipeSelection.length > 0 && <section className={styles.recipeSection} aria-labelledby="home-recipes-title"><div className={styles.container}>
+    {features.show_recipes && recipeSelection.length > 0 && <section className={styles.recipeSection} aria-labelledby="home-recipes-title"><div className={styles.container}>
       <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>From spice to supper</p><h2 id="home-recipes-title">The next thing<br /><em>worth making.</em></h2></div><Link href="/recipes" className={styles.textLink}>See every recipe <ArrowUpRight size={18} /></Link></div>
       <div className={styles.recipeGrid}>{recipeSelection.map((recipe, index) => { const image = recipe.thumbnail_url || recipe.recipe_products?.[0]?.products?.image_url; return <Link href={`/recipes/${recipe.slug}`} key={recipe.id} className={styles.recipeCard}><div className={styles.recipeImage}>{image ? <Image src={image} alt="" fill sizes="(max-width: 767px) 82vw, 32vw" /> : <Leaf size={55} aria-hidden="true" />}<span>0{index + 1} / COOK WITH CHARACTER</span></div><div className={styles.recipeInfo}><p>{recipe.cuisine_or_category || (recipe.is_vegetarian ? 'Vegetarian' : 'From our kitchen')}{recipe.total_time ? <> <span aria-hidden="true">·</span> <Clock3 size={13} /> {recipe.total_time} min</> : null}</p><h3>{recipe.name}</h3><span>Explore recipe <ArrowUpRight size={18} /></span></div></Link> })}</div>
     </div></section>}

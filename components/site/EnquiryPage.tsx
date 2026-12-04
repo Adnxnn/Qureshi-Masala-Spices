@@ -3,16 +3,17 @@ import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowUpRight, Mail, MessageCircle, Phone, CheckCircle2 } from 'lucide-react'
-import { SITE } from '@/lib/site-config'
+import { useSiteConfig } from '@/lib/site-config-client'
 import styles from './Enquiry.module.css'
 
 export default function EnquiryPage({ retail = false }: { retail?: boolean }) {
   const [readyMessage, setReadyMessage] = useState('')
+  const { business } = useSiteConfig()
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const message = 'Hello QMS,\n\n' + Array.from(data.entries()).map(([key, value]) => key + ': ' + value).join('\n')
-    const url = 'https://wa.me/' + SITE.whatsappNumber + '?text=' + encodeURIComponent(message)
+    const url = 'https://wa.me/' + business.whatsapp_number + '?text=' + encodeURIComponent(message)
     setReadyMessage(url)
     window.open(url, '_blank', 'noopener,noreferrer')
   }
@@ -23,7 +24,7 @@ export default function EnquiryPage({ retail = false }: { retail?: boolean }) {
       <div className={styles.grid}>
         <aside className={styles.aside}>
           <div className={styles.photo}><Image src="/images/Ourheritage1.jpg" alt="Colourful spices in wooden bowls" fill sizes="(max-width: 760px) 100vw, 40vw" /><div><p>{retail ? 'Let’s grow together.' : 'From our kitchen to yours.'}</p><span>QMS</span></div></div>
-          <div className={styles.channels}><a href={'https://wa.me/' + SITE.whatsappNumber} target="_blank" rel="noopener noreferrer"><MessageCircle /><div><strong>Chat on WhatsApp</strong><span>Products, orders & delivery</span></div><ArrowUpRight /></a><a href={'mailto:' + SITE.email}><Mail /><div><strong>Email our team</strong><span>{SITE.email}</span></div><ArrowUpRight /></a><a href={'tel:+' + SITE.whatsappNumber}><Phone /><div><strong>Give us a call</strong><span>+91 {SITE.whatsappNumber.slice(2)}</span></div><ArrowUpRight /></a></div>
+          <div className={styles.channels}><a href={'https://wa.me/' + business.whatsapp_number} target="_blank" rel="noopener noreferrer"><MessageCircle /><div><strong>Chat on WhatsApp</strong><span>Products, orders & delivery</span></div><ArrowUpRight /></a><a href={'mailto:' + business.contact_email}><Mail /><div><strong>Email our team</strong><span>{business.contact_email}</span></div><ArrowUpRight /></a><a href={'tel:+' + business.whatsapp_number}><Phone /><div><strong>Give us a call</strong><span>+91 {business.whatsapp_number.slice(2)}</span></div><ArrowUpRight /></a></div>
           <Link href={retail ? '/shop' : '/faq'} className={styles.help}>{retail ? 'Explore the spice collection' : 'Looking for a quick answer? Read our FAQs'}<ArrowUpRight size={18} /></Link>
         </aside>
         <section className={styles.formPanel} aria-labelledby="enquiry-title"><p className={styles.eyebrow}>{retail ? 'Your next chapter' : 'How can we help?'}</p><h2 id="enquiry-title">{retail ? 'Tell us about your business.' : 'Let’s talk spice.'}</h2><p className={styles.note}>This form prepares a WhatsApp message. You review and send it in WhatsApp—nothing is sent automatically.</p>

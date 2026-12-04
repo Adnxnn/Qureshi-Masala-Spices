@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createServerSupabaseClient } from '@/lib/supabaseServer'
+import { getAdminContext } from '@/lib/admin-auth'
+import { can, ROLE_LABELS, type Permission } from '@/lib/permissions'
 import AdminSidebarClient from './_components/AdminSidebarClient'
 
 type AdminIconName =
@@ -10,79 +12,58 @@ type AdminIconName =
   | 'promos'
   | 'homepage'
   | 'settings'
+  | 'site'
+  | 'team'
+  | 'activity'
 
 type AdminNavItem = {
   href: string
   label: string
   icon: AdminIconName
+  permission: Permission
 }
+
+const NAV_ITEMS: AdminNavItem[] = [
+  { href: '/admin', label: 'Dashboard', icon: 'dashboard', permission: 'dashboard' },
+  { href: '/admin/orders', label: 'Orders', icon: 'orders', permission: 'orders' },
+  { href: '/admin/products', label: 'Products', icon: 'products', permission: 'products' },
+  { href: '/admin/recipes', label: 'Recipes', icon: 'recipes', permission: 'recipes' },
+  { href: '/admin/promo-codes', label: 'Promo Codes', icon: 'promos', permission: 'promos' },
+  { href: '/admin/homepage', label: 'Homepage', icon: 'homepage', permission: 'homepage' },
+  { href: '/admin/settings', label: 'Store Settings', icon: 'settings', permission: 'store_settings' },
+  { href: '/admin/site-settings', label: 'Site Settings', icon: 'site', permission: 'site_config' },
+  { href: '/admin/team', label: 'Team', icon: 'team', permission: 'team' },
+  { href: '/admin/activity', label: 'Activity Log', icon: 'activity', permission: 'activity' },
+]
 
 export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const supabase = createServerSupabaseClient()
-
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await createServerSupabaseClient().auth.getUser()
 
   if (!user) {
     redirect('/admin/login')
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from('users')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (profileError || !profile?.is_admin) {
+  const admin = await getAdminContext()
+  if (!admin) {
     redirect('/')
   }
 
-  const navItems: AdminNavItem[] = [
-    {
-      href: '/admin',
-      label: 'Dashboard',
-      icon: 'dashboard',
-    },
-    {
-      href: '/admin/products',
-      label: 'Products',
-      icon: 'products',
-    },
-    {
-      href: '/admin/recipes',
-      label: 'Recipes',
-      icon: 'recipes',
-    },
-    {
-      href: '/admin/orders',
-      label: 'Orders',
-      icon: 'orders',
-    },
-    {
-      href: '/admin/promo-codes',
-      label: 'Promo Codes',
-      icon: 'promos',
-    },
-    {
-      href: '/admin/homepage',
-      label: 'Homepage',
-      icon: 'homepage',
-    },
-    {
-      href: '/admin/settings',
-      label: 'Store Settings',
-      icon: 'settings',
-    },
-  ]
+  const navItems = NAV_ITEMS.filter((item) => can(admin.actor.role, item.permission)).map(({ permission: _permission, ...item }) => item)
 
   return (
     <div className="admin-panel royal-grain flex min-h-screen bg-[#080705]">
-      <AdminSidebarClient navItems={navItems} />
+      <AdminSidebarClient
+        navItems={navItems}
+        roleLabel={ROLE_LABELS[admin.actor.role].label}
+        email={admin.actor.email ?? ''}
+        canSearch={can(admin.actor.role, 'search')}
+      />
 
       <main
         id="admin-main-content"

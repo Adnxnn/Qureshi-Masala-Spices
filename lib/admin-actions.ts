@@ -1,8 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { createServerSupabaseClient } from '@/lib/supabaseServer'
 import { getStoreSettings } from '@/lib/store-settings'
+import { requireAdminContext } from '@/lib/admin-auth'
+import { logActivity, type ActivityEntry, type AdminActor } from '@/lib/activity'
+import type { Permission } from '@/lib/permissions'
 import { createCashfreeRefund, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from '@/lib/cashfree'
 import { syncOrderPayment } from '@/lib/payments'
 import { createAdminSupabaseClient } from '@/lib/supabaseAdmin'
@@ -26,28 +28,19 @@ const generateSlug = (name: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 
-async function requireAdmin() {
-  const supabase = createServerSupabaseClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+// Remembers which admin owns each request's Supabase client, so record()
+// can attribute the change without another lookup.
+const actors = new WeakMap<object, AdminActor>()
 
-  if (authError || !user) {
-    throw new Error('You must be signed in to access the admin panel.')
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from('users')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (profileError || !profile?.is_admin) {
-    throw new Error('You are not authorised to perform this action.')
-  }
-
+async function requireAdmin(permission: Permission) {
+  const { supabase, actor } = await requireAdminContext(permission)
+  actors.set(supabase, actor)
   return supabase
+}
+
+async function record(supabase: object, entry: ActivityEntry) {
+  const actor = actors.get(supabase)
+  if (actor) await logActivity(actor, entry)
 }
 
 // ============================================
@@ -55,7 +48,7 @@ async function requireAdmin() {
 // ============================================
 
 export async function adminGetRecipes(): Promise<Recipe[]> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('recipes')
   const { data, error } = await supabase
     .from('recipes')
     .select('*')
@@ -70,7 +63,7 @@ export async function adminGetRecipes(): Promise<Recipe[]> {
 }
 
 export async function adminUpsertRecipe(recipe: Partial<Recipe>): Promise<Recipe> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('recipes')
 
   const name = recipe.name?.trim()
   if (!name) throw new Error('Recipe name is required.')
@@ -113,18 +106,20 @@ export async function adminUpsertRecipe(recipe: Partial<Recipe>): Promise<Recipe
   revalidatePath('/admin/recipes')
   revalidatePath('/recipes')
   revalidatePath(`/recipes/${data.slug}`)
+  await record(supabase, { action: recipe.id ? 'update' : 'create', entityType: 'recipe', entityId: data.id, summary: `Saved recipe "${data.name}"`, after: payload })
 
   return data as Recipe
 }
 
 export async function adminDeleteRecipe(id: string): Promise<void> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('recipes')
   const { error } = await supabase.from('recipes').delete().eq('id', id)
 
   if (error) {
     console.error('[adminDeleteRecipe]', error)
     throw new Error(`Unable to delete recipe: ${error.message}`)
   }
+  await record(supabase, { action: 'delete', entityType: 'recipe', entityId: id, summary: 'Deleted a recipe' })
 
   revalidatePath('/admin/recipes')
   revalidatePath('/recipes')
@@ -137,7 +132,7 @@ export async function adminDeleteRecipe(id: string): Promise<void> {
 // Unpaid prepaid orders are hidden unless asked for: they are not real
 // orders until the payment arrives.
 export async function adminGetOrders(search = '', includeUnpaid = false): Promise<OrderWithItems[]> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('orders')
   let query = supabase
     .from('orders')
     .select('*, order_items(*)')
@@ -188,7 +183,7 @@ export async function adminUpdateOrderStatus(
     throw new Error('Invalid order status.')
   }
 
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('orders')
   // Orders still waiting for payment can't be moved along by hand.
   const { data: order, error } = await supabase
     .from('orders')
@@ -206,6 +201,7 @@ export async function adminUpdateOrderStatus(
   revalidatePath('/admin/orders')
   revalidatePath('/admin')
   revalidatePath('/account')
+  await record(supabase, { action: 'update_status', entityType: 'order', entityId: orderId, summary: `Marked order #${orderId.slice(0, 8).toUpperCase()} as ${newStatus.replace('_', ' ')}`, after: { status: newStatus } })
 
   // The status change is already saved; a failed email must not undo it.
   let emailSent = false
@@ -231,7 +227,7 @@ export async function adminUpdateOrderStatus(
 // ============================================
 
 export async function adminGetStoreSettings(): Promise<StoreSettings & { cashfree: { configured: boolean; mode: CashfreeMode | null } }> {
-  await requireAdmin()
+  await requireAdmin('dashboard')
   const config = getCashfreeConfig()
   return { ...(await getStoreSettings()), cashfree: { configured: Boolean(config), mode: config?.mode ?? null } }
 }
@@ -246,7 +242,7 @@ export async function adminSaveDeal(deal: {
   endsAt: string | null
   title: string | null
 }) {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('homepage')
   let payload: Record<string, unknown>
 
   if (!deal.productId) {
@@ -268,33 +264,36 @@ export async function adminSaveDeal(deal: {
 
   const { error } = await (supabase as any).from('store_settings').update(payload).eq('id', 1)
   if (error) throw new Error(`Unable to save the deal: ${error.message}`)
+  await record(supabase, { action: deal.productId ? 'update' : 'clear', entityType: 'deal', summary: deal.productId ? `Set deal of the day: ${payload.deal_discount_percent}% off` : 'Ended the deal of the day', after: payload })
   revalidatePath('/', 'layout')
 }
 
 export async function adminSaveProcessSteps(steps: Array<{ title: string; text: string }>) {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('homepage')
   const cleaned = steps
     .map((step) => ({ title: String(step.title ?? '').trim().slice(0, 40), text: String(step.text ?? '').trim().slice(0, 240) }))
     .filter((step) => step.title)
     .slice(0, 8)
   const { error } = await (supabase as any).from('store_settings').update({ process_steps: cleaned }).eq('id', 1)
   if (error) throw new Error(`Unable to save the steps: ${error.message}`)
+  await record(supabase, { action: 'update', entityType: 'process_steps', summary: `Saved ${cleaned.length} "How we make it" steps`, after: cleaned })
   revalidatePath('/')
 }
 
 export async function adminSetBestseller(productId: string, isBestseller: boolean) {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('homepage')
   const { error } = await (supabase as any)
     .from('products')
     .update({ is_bestseller: Boolean(isBestseller) })
     .eq('id', productId)
   if (error) throw new Error(`Unable to update the product: ${error.message}`)
+  await record(supabase, { action: 'update', entityType: 'product', entityId: productId, summary: isBestseller ? 'Marked a product as bestseller' : 'Removed a product from bestsellers', after: { is_bestseller: isBestseller } })
   revalidatePath('/')
   revalidatePath('/shop')
 }
 
 export async function adminGetReviews(): Promise<Review[]> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('homepage')
   const { data, error } = await (supabase as any)
     .from('reviews')
     .select('*')
@@ -305,7 +304,7 @@ export async function adminGetReviews(): Promise<Review[]> {
 }
 
 export async function adminSaveReview(review: Partial<Review>): Promise<Review> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('homepage')
   const payload = {
     customer_name: String(review.customer_name ?? '').trim().slice(0, 80),
     location: String(review.location ?? '').trim().slice(0, 80) || null,
@@ -322,14 +321,16 @@ export async function adminSaveReview(review: Partial<Review>): Promise<Review> 
     : (supabase as any).from('reviews').insert(payload)
   const { data, error } = await query.select().single()
   if (error) throw new Error(`Unable to save the review: ${error.message}`)
+  await record(supabase, { action: review.id ? 'update' : 'create', entityType: 'review', entityId: data.id, summary: `Saved review from ${payload.customer_name}`, after: payload })
   revalidatePath('/')
   return data as Review
 }
 
 export async function adminDeleteReview(id: string) {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('homepage')
   const { error } = await (supabase as any).from('reviews').delete().eq('id', id)
   if (error) throw new Error(`Unable to delete the review: ${error.message}`)
+  await record(supabase, { action: 'delete', entityType: 'review', entityId: id, summary: 'Deleted a review' })
   revalidatePath('/')
 }
 
@@ -339,7 +340,7 @@ export async function adminDeleteReview(id: string) {
 
 // Re-check an order's payment with Cashfree (e.g. a webhook was missed).
 export async function adminSyncPayment(orderId: string) {
-  await requireAdmin()
+  await requireAdmin('payments')
   if (!isCashfreeConfigured()) throw new Error('Cashfree is not configured.')
   const result = await syncOrderPayment(orderId)
   revalidatePath('/admin/orders')
@@ -348,7 +349,7 @@ export async function adminSyncPayment(orderId: string) {
 
 // Refund the full paid amount of a cancelled, paid order through Cashfree.
 export async function adminRefundOrder(orderId: string): Promise<{ refundStatus: string }> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('payments')
   const { data: order, error } = await (supabase as any)
     .from('orders')
     .select('id, status, payment_status, payment_amount, total_amount')
@@ -377,13 +378,15 @@ export async function adminRefundOrder(orderId: string): Promise<{ refundStatus:
 
   revalidatePath('/admin/orders')
   revalidatePath('/account')
+  await record(supabase, { action: 'refund', entityType: 'order', entityId: order.id, summary: `Refunded ₹${Number(order.payment_amount ?? order.total_amount)} for order #${order.id.slice(0, 8).toUpperCase()} (${refund.refund_status})` })
   return { refundStatus: refund.refund_status }
 }
 
 export async function adminUpdateStoreSettings(
   updates: Partial<StoreSettings>,
 ): Promise<StoreSettings> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('store_settings')
+  const before = await getStoreSettings()
   const payload: Record<string, unknown> = { updated_at: new Date().toISOString() }
 
   if (updates.accepting_orders !== undefined) {
@@ -423,6 +426,8 @@ export async function adminUpdateStoreSettings(
   }
 
   revalidatePath('/', 'layout')
+  const { updated_at: _updatedAt, ...changes } = payload
+  await record(supabase, { action: 'update', entityType: 'store_settings', summary: `Changed store settings: ${Object.keys(changes).join(', ')}`, before: Object.fromEntries(Object.keys(changes).map((key) => [key, (before as any)[key]])), after: changes })
   return getStoreSettings()
 }
 
@@ -431,7 +436,7 @@ export async function adminUpdateStoreSettings(
 // ============================================
 
 export async function adminGetProducts(): Promise<Product[]> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('products')
   const { data, error } = await supabase
     .from('products')
     .select('*')
@@ -442,7 +447,7 @@ export async function adminGetProducts(): Promise<Product[]> {
 }
 
 export async function adminUpsertProduct(product: any): Promise<Product> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('products')
   const name = product.name?.trim()
   if (!name) throw new Error('Product name is required.')
 
@@ -467,6 +472,7 @@ export async function adminUpsertProduct(product: any): Promise<Product> {
 
   const { data, error } = await query.select().single()
   if (error) throw new Error(`Unable to save product: ${error.message}`)
+  await record(supabase, { action: product.id ? 'update' : 'create', entityType: 'product', entityId: data.id, summary: `Saved product "${name}"`, after: payload })
 
   revalidatePath('/admin/products')
   revalidatePath('/shop')
@@ -542,7 +548,7 @@ function validatePromoValues(input: {
 }
 
 export async function getPromoCodes(): Promise<PromoCode[]> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('promos')
   const { data, error } = await supabase
     .from('promo_codes')
     .select(
@@ -566,7 +572,7 @@ export async function addPromoCode(
     isActive?: boolean
   },
 ): Promise<PromoCode> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('promos')
   const code = normalisePromoCode(promoCode.code)
   const discount = Number(promoCode.discount)
   const usageLimit = Number(promoCode.usageLimit)
@@ -598,6 +604,7 @@ export async function addPromoCode(
     }
     throw new Error(`Unable to create promo code: ${error.message}`)
   }
+  await record(supabase, { action: 'create', entityType: 'promo_code', entityId: data.id, summary: `Created promo code ${code}` })
 
   revalidatePath('/admin/promo-codes')
   revalidatePath('/order')
@@ -608,7 +615,7 @@ export async function updatePromoCode(
   id: string,
   updates: Partial<PromoCode>,
 ): Promise<PromoCode> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('promos')
   const { data: current, error: currentError } = await supabase
     .from('promo_codes')
     .select('*')
@@ -662,6 +669,7 @@ export async function updatePromoCode(
     }
     throw new Error(`Unable to update promo code: ${error.message}`)
   }
+  await record(supabase, { action: 'update', entityType: 'promo_code', entityId: id, summary: `Updated promo code ${code}`, before: currentRecord, after: data })
 
   revalidatePath('/admin/promo-codes')
   revalidatePath('/order')
@@ -669,13 +677,14 @@ export async function updatePromoCode(
 }
 
 export async function deletePromoCode(id: string): Promise<void> {
-  const supabase = await requireAdmin()
+  const supabase = await requireAdmin('promos')
   const { error } = await supabase.from('promo_codes').delete().eq('id', id)
 
   if (error) {
     console.error('[deletePromoCode]', error)
     throw new Error(`Unable to delete promo code: ${error.message}`)
   }
+  await record(supabase, { action: 'delete', entityType: 'promo_code', entityId: id, summary: 'Deleted a promo code' })
 
   revalidatePath('/admin/promo-codes')
   revalidatePath('/order')
