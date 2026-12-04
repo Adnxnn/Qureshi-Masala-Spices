@@ -45,3 +45,4 @@ scripts/
 # Local state
 .order-counter.json
 .env*
+supabase/.temp/
