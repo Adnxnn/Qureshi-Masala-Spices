@@ -261,6 +261,11 @@ export default function AdminOrdersPage() {
                     <div className="font-display text-2xl text-gold">
                       ₹{Number(order.total_amount).toLocaleString('en-IN')}
                     </div>
+                    {Number(order.discount_amount ?? 0) > 0 && (
+                      <div className="text-xs leading-5 text-green-300/80">
+                        {(order.applied_promotions ?? []).map((offer) => `${offer.code ?? offer.name} −₹${offer.amount}`).join(' · ') || `Discount −₹${order.discount_amount}`}
+                      </div>
+                    )}
                     <div className="text-xs leading-5 text-white/40">
                       {new Date(order.created_at).toLocaleString('en-IN')}
                     </div>

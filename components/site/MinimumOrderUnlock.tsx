@@ -4,14 +4,13 @@ import { useEffect, useState } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import { useCart } from '@/lib/cart'
 import { useCartNotifications } from '@/lib/cart-notifications'
-import { calculateOrderTotal } from '@/lib/utils'
 import { useSiteConfig } from '@/lib/site-config-client'
 import styles from './MinimumOrderUnlock.module.css'
 
 function orderTotal() {
-  const { items, appliedPromoCode } = useCart.getState()
+  const { items, discountPreview } = useCart.getState()
   const subtotal = items.reduce((sum, item) => sum + item.variant.price * item.quantity, 0)
-  return calculateOrderTotal(subtotal, appliedPromoCode).total
+  return Math.max(0, subtotal - discountPreview)
 }
 
 export default function MinimumOrderUnlock() {

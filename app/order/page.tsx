@@ -9,12 +9,14 @@ import { z } from "zod";
 import toast from "react-hot-toast";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Gift, MapPin, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles, Trash2 } from "lucide-react";
 import { useCart } from "@/lib/cart";
-import { getCheckoutOptions, getCurrentUser, placeOrder, updateUserProfile, validateAndApplyPromoCode } from "@/lib/actions";
+import { getCheckoutOptions, getCurrentUser, placeOrder, previewCartTotals, updateUserProfile } from "@/lib/actions";
 import { openCashfreeCheckout } from "@/lib/cashfree-client";
-import { calculateOrderTotal } from "@/lib/utils";
+type CartPreview = Awaited<ReturnType<typeof previewCartTotals>>;
+const cartLines = (items: CartItem[]) => items.map(item => ({ product_id: item.product.id, weight_grams: item.variant.weight_grams, quantity: item.quantity }));
 import { useSiteConfig } from "@/lib/site-config-client";
 import { quantityInCart, variantStock } from "@/lib/stock";
-import type { CartItem, PlaceOrderPayload, PromoCode, User } from "@/types";
+import type { CartItem, PlaceOrderPayload, User } from "@/types";
+import type { AppliedCoupon } from "@/lib/cart";
 import styles from "./OrderPage.module.css";
 
 const checkoutSchema = z.object({
@@ -118,7 +120,7 @@ export default function OrderPage() {
   const [includeGiftNote, setIncludeGiftNote] = useState(false);
   const [giftMessage, setGiftMessage] = useState("");
   const [recentlyCleared, setRecentlyCleared] = useState<CartItem[]>([]);
-  const [clearedPromo, setClearedPromo] = useState<PromoCode | null>(null);
+  const [clearedPromo, setClearedPromo] = useState<AppliedCoupon | null>(null);
 
   const clearAllItems = () => {
     setRecentlyCleared([...items]);
@@ -136,10 +138,36 @@ export default function OrderPage() {
 
   const subtotal = totalAmount();
 
-  const currentTotals = calculateOrderTotal(
-    subtotal,
-    appliedPromoCode,
-  ) as OrderTotals;
+  // Totals and offers come from the server (same engine as checkout). Until
+  // the first answer arrives, show the plain subtotal.
+  const [preview, setPreview] = useState<CartPreview | null>(null);
+  const setDiscountPreview = useCart(state => state.setDiscountPreview);
+  const couponCode = appliedPromoCode?.code ?? null;
+  const cartKey = items.map(item => `${item.product.id}:${item.variant.weight_grams}:${item.quantity}`).join("|");
+  useEffect(() => {
+    if (!items.length) { setPreview(null); setDiscountPreview(0); return; }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      previewCartTotals({ items: cartLines(items), couponCode })
+        .then(result => {
+          if (cancelled) return;
+          setPreview(result);
+          setDiscountPreview(result.discount);
+          // A code that stopped working (ended, used up) is removed with a note.
+          if (couponCode && !result.couponStatus?.ok) {
+            applyPromoCode(null);
+            setPromoError(result.couponStatus?.message ?? "This code no longer applies.");
+          }
+        })
+        .catch(error => console.error("Cart preview failed:", error));
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartKey, couponCode]);
+
+  const currentTotals: OrderTotals = preview
+    ? { subtotal: preview.subtotal, deliveryCharge: 0, discount: preview.discount, total: preview.total }
+    : { subtotal, deliveryCharge: 0, discount: 0, total: subtotal };
   const amountRemaining = Math.max(0, Math.ceil(MINIMUM_ORDER_AMOUNT - currentTotals.total));
   const minimumReached = amountRemaining === 0;
 
@@ -247,19 +275,19 @@ Please confirm this order.`,
     setPromoError("");
 
     try {
-      const promoCode = await validateAndApplyPromoCode(code);
-
-      if (!promoCode) {
-        setPromoError("Invalid or expired promo code");
+      // The server checks the code against this bag and this customer.
+      const result = await previewCartTotals({ items: cartLines(items), couponCode: code });
+      if (!result.couponStatus?.ok) {
+        setPromoError(result.couponStatus?.message ?? "This code is not valid.");
         return;
       }
-
-      applyPromoCode(promoCode);
+      applyPromoCode({ code: result.couponStatus.code });
+      setPreview(result);
       setPromoInput("");
-      toast.success("Promo code applied");
+      toast.success(result.couponStatus.message);
     } catch (error) {
       console.error("Promo code error:", error);
-      setPromoError("Unable to apply this promo code");
+      setPromoError("Unable to check this code right now. Please try again.");
     } finally {
       setApplyingPromo(false);
     }
@@ -283,7 +311,7 @@ Please confirm this order.`,
       (total, item) => total + item.variant.price * item.quantity,
       0,
     );
-    const currentTotal = calculateOrderTotal(currentSubtotal, appliedPromoCode).total;
+    const currentTotal = preview ? preview.total : currentSubtotal;
     if (currentTotal < MINIMUM_ORDER_AMOUNT) {
       toast.error(`Add ${money(Math.ceil(MINIMUM_ORDER_AMOUNT - currentTotal))} more to reach the ${money(MINIMUM_ORDER_AMOUNT)} minimum order.`);
       return;
@@ -315,7 +343,7 @@ Please confirm this order.`,
         items: currentItems,
       };
 
-      const result = await placeOrder(payload, appliedPromoCode);
+      const result = await placeOrder(payload, appliedPromoCode?.code ?? null);
 
       if (result.success === false) {
         toast.error(result.error);
@@ -434,7 +462,7 @@ Please confirm this order.`,
             <div className={styles.summaryBody}>
               <div className={styles.miniItems}>{items.map(item => <div key={`${item.product.id}-${item.variant.weight_grams}`}><span>{item.product.name} <small>{formatWeight(item.variant.weight_grams)} × {item.quantity}</small></span><strong>{money(item.variant.price * item.quantity)}</strong></div>)}</div>
               <div className={styles.promo}>{appliedPromoCode ? <div className={styles.applied}><span><Check size={16} /> {appliedPromoCode.code} applied</span><button type="button" onClick={handleRemovePromo}>Remove</button></div> : <><label htmlFor="promo-code">Have a promo code?</label><div className={styles.promoEntry}><input id="promo-code" value={promoInput} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void handleApplyPromo() } }} onChange={event => { setPromoInput(event.target.value); setPromoError('') }} placeholder="Enter your code" /><button type="button" disabled={applyingPromo} onClick={handleApplyPromo}>{applyingPromo ? 'Checking…' : 'Apply'}</button></div>{promoError && <p role="alert" className={styles.error}>{promoError}</p>}</>}</div>
-              <div className={styles.totals}><div><span>Spices subtotal</span><strong>{money(currentTotals.subtotal)}</strong></div>{currentTotals.discount > 0 && <div className={styles.discount}><span>Discount</span><strong>−{money(currentTotals.discount)}</strong></div>}<div className={styles.totalLine}><span>Product total</span><strong>{money(currentTotals.total)}</strong></div><p>{prepaid ? 'You pay this amount now. Your order is confirmed once payment succeeds.' : 'Delivery charge is quoted separately on WhatsApp before you confirm.'}</p></div>
+              <div className={styles.totals}><div><span>Spices subtotal</span><strong>{money(currentTotals.subtotal)}</strong></div>{preview && preview.applied.length > 0 ? preview.applied.map(offer => <div key={offer.id} className={styles.discount}><span>{offer.code ? `Code ${offer.code}` : offer.name}</span><strong>−{money(offer.amount)}</strong></div>) : currentTotals.discount > 0 && <div className={styles.discount}><span>Discount</span><strong>−{money(currentTotals.discount)}</strong></div>}<div className={styles.totalLine}><span>Product total</span><strong>{money(currentTotals.total)}</strong></div><p>{prepaid ? 'You pay this amount now. Your order is confirmed once payment succeeds.' : 'Delivery charge is quoted separately on WhatsApp before you confirm.'}</p></div>
               {!minimumReached && <p className={styles.minimumHint}>Minimum order {money(MINIMUM_ORDER_AMOUNT)} after discounts · add {money(amountRemaining)} more to continue.</p>}
               {user ? <button type="submit" disabled={isSubmitting || !minimumReached} className={styles.submit}>{prepaid ? <ShieldCheck size={19} /> : <MessageCircle size={19} />} {isSubmitting ? (prepaid ? 'Starting payment…' : 'Sending your request…') : minimumReached ? (prepaid ? `Pay ${money(currentTotals.total)} securely` : 'Send order request') : `Add ${money(amountRemaining)} more`} <ArrowRight size={18} /></button> : <Link href="/login?next=/order" className={styles.submit}>Sign in to place order <ArrowRight size={18} /></Link>}
               <p className={styles.paymentNote}><ShieldCheck size={16} /> {prepaid ? 'Secure payment by Cashfree: UPI, cards and netbanking.' : 'No payment is collected on this website.'}</p>

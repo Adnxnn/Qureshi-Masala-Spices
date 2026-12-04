@@ -12,6 +12,9 @@ import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
 import { syncOrderPayment } from './payments'
 import { requireAdminContext } from './admin-auth'
+import { applyPromotions, type EngineResult } from './promotions'
+import { loadActivePromotions, loadCustomerContext } from './promotions-server'
+import { PACK_WEIGHTS } from '@/types'
 import { logActivity } from './activity'
 
 // ============================================
@@ -575,9 +578,9 @@ const PROMO_FAILURE_MESSAGE =
 
 export async function placeOrder(
   formData: PlaceOrderPayload,
-  promoCode: PromoCode | null = null
+  // Coupon code entered by the customer (older carts may send { code }).
+  promoCode: string | { code?: string } | null = null
 ): Promise<PlaceOrderResult> {
-  let redeemedUsageId: string | null = null
   let adminSupabase: ReturnType<typeof createAdminSupabaseClient> | null = null
 
   try {
@@ -599,8 +602,9 @@ export async function placeOrder(
         error: storeSettings.closed_message?.trim() || 'We are not taking orders right now. Please check back soon.',
       }
     }
+    // Only the standard sizes have on/off switches; custom sizes are always allowed.
     const disabledItem = formData.items.find(
-      item => !storeSettings.enabled_weights.includes(item.variant?.weight_grams),
+      item => (PACK_WEIGHTS as readonly number[]).includes(item.variant?.weight_grams) && !storeSettings.enabled_weights.includes(item.variant?.weight_grams),
     )
     if (disabledItem) {
       return {
@@ -620,7 +624,7 @@ export async function placeOrder(
     const productIds = Array.from(new Set(formData.items.map(item => item.product.id)))
     const { data: rawProducts, error: productsError } = await adminSupabase
       .from('products')
-      .select('id, name, variants, stock_qty, stock_mode, is_active, archived_at, publish_at, unpublish_at')
+      .select('id, name, variants, stock_qty, stock_mode, is_active, archived_at, publish_at, unpublish_at, category_ids')
       .in('id', productIds)
     const products = rawProducts as unknown as Product[] | null
     if (productsError || !products || products.length !== productIds.length || products.some(product => !isVisibleProduct(product))) {
@@ -655,31 +659,23 @@ export async function placeOrder(
       return { success: false, error: `Minimum order is ₹${MINIMUM_ORDER_AMOUNT}. Add ₹${Math.ceil(MINIMUM_ORDER_AMOUNT - subtotal)} more in spices to continue.` }
     }
 
-    let verifiedPromoCode: PromoCode | null = null
-
-    if (promoCode?.code) {
-      const redemption = await redeemPromoCode(
-        adminSupabase,
-        promoCode.code,
-        user,
-        {
-          email: formData.customer_email,
-          phone: formData.customer_phone,
-        },
-      )
-
-      if (!redemption) {
-        return { success: false, error: PROMO_FAILURE_MESSAGE }
-      }
-
-      redeemedUsageId = redemption.usageId
-      verifiedPromoCode = redemption.promoCode
+    // Offers are worked out here from the database, never from the browser.
+    const couponCode = typeof promoCode === 'string' ? promoCode : promoCode?.code ?? null
+    const [promotions, promoContext] = await Promise.all([
+      loadActivePromotions(),
+      loadCustomerContext({ userId: user.id, email: formData.customer_email, phone: formData.customer_phone, couponCode }),
+    ])
+    const categoryIds = new Map(products.map(product => [product.id, product.category_ids ?? []]))
+    const pricing = applyPromotions(
+      rpcItems.map(item => ({ product_id: item.product_id, category_ids: categoryIds.get(item.product_id) ?? [], unit_price: item.unit_price, quantity: item.quantity })),
+      promotions,
+      promoContext,
+    )
+    if (couponCode && !pricing.couponStatus?.ok && !pricing.applied.length) {
+      return { success: false, error: pricing.couponStatus?.message ?? PROMO_FAILURE_MESSAGE }
     }
-
-    const { total } = calculateOrderTotal(subtotal, verifiedPromoCode)
+    const total = pricing.total
     if (total < MINIMUM_ORDER_AMOUNT) {
-      await releasePromoCodeRedemption(adminSupabase, redeemedUsageId)
-      redeemedUsageId = null
       return { success: false, error: `Minimum order is ₹${MINIMUM_ORDER_AMOUNT} after discounts. Add ₹${Math.ceil(MINIMUM_ORDER_AMOUNT - total)} more in spices to continue.` }
     }
 
@@ -704,8 +700,6 @@ export async function placeOrder(
 
     if (orderError || !order) {
       console.error('[placeOrder] place_order rpc failed:', JSON.stringify(orderError, null, 2))
-      await releasePromoCodeRedemption(adminSupabase, redeemedUsageId)
-      redeemedUsageId = null
 
       const message = orderError?.message?.includes('INSUFFICIENT_STOCK')
         ? 'One or more items in your cart just sold out. Please update your cart and try again.'
@@ -714,14 +708,34 @@ export async function placeOrder(
       return { success: false, error: message }
     }
 
+    // Count the offer uses. The limits are re-checked under a lock; if an
+    // offer ran out in the meantime, undo the order and ask the customer to retry.
+    if (pricing.applied.length) {
+      const { error: redeemError } = await (adminSupabase as any).rpc('redeem_promotions', {
+        p_order_id: order.id,
+        p_promotions: pricing.applied.map(item => ({ promotion_id: item.id, amount: item.amount })),
+        p_user_id: user.id,
+        p_customer_email: formData.customer_email,
+        p_customer_phone: formData.customer_phone,
+      })
+      if (redeemError) {
+        console.error('[placeOrder] redeem_promotions failed:', redeemError.message)
+        await (adminSupabase as any).rpc('restock_order_items', { p_order_id: order.id })
+        await (adminSupabase as any).from('orders').delete().eq('id', order.id)
+        return { success: false, error: 'An offer in your bag just ran out. Please review your bag and try again.' }
+      }
+    }
+    await (adminSupabase as any)
+      .from('orders')
+      .update({ subtotal_amount: pricing.subtotal, discount_amount: pricing.discount, applied_promotions: pricing.applied })
+      .eq('id', order.id)
+
     if (prepaid) {
       const expiresAt = new Date(Date.now() + business.payment_window_minutes * 60 * 1000)
-      // Store the promo usage on the order so an unpaid order can release it.
       await (adminSupabase as any)
         .from('orders')
-        .update({ promo_usage_id: redeemedUsageId, payment_provider: 'cashfree', payment_expires_at: expiresAt.toISOString() })
+        .update({ payment_provider: 'cashfree', payment_expires_at: expiresAt.toISOString() })
         .eq('id', order.id)
-      redeemedUsageId = null
 
       try {
         const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.qmsfoods.in').replace(/\/$/, '')
@@ -773,55 +787,47 @@ export async function placeOrder(
     revalidatePath('/account')
     return { success: true, order }
   } catch (err) {
-    if (adminSupabase && redeemedUsageId) {
-      await releasePromoCodeRedemption(adminSupabase, redeemedUsageId)
-    }
     console.error('[placeOrder] unexpected failure:', err)
     return { success: false, error: ORDER_FAILURE_MESSAGE }
   }
 }
 
-// Promo code validation is server-side so admin changes apply to every visitor.
-export async function validateAndApplyPromoCode(
-  code: string,
-): Promise<PromoCode | null> {
-  const normalisedCode = normalisePromoCode(code)
-  if (!normalisedCode) return null
+// Live cart totals with every offer that applies (automatic offers and the
+// entered coupon), worked out on the server with the same engine as checkout.
+export async function previewCartTotals(input: {
+  items: Array<{ product_id: string; weight_grams: number; quantity: number }>
+  couponCode?: string | null
+}): Promise<EngineResult & { lines: Array<{ product_id: string; weight_grams: number; unit_price: number }> }> {
+  const empty = { subtotal: 0, discount: 0, total: 0, applied: [], couponStatus: null, lines: [] }
+  const items = (Array.isArray(input.items) ? input.items : []).slice(0, 100).filter(item => item && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 1000)
+  if (!items.length) return empty
 
-  try {
-    const supabase = createServerSupabaseClient()
-    const { data, error } = await (supabase as any).rpc(
-      'validate_promo_code',
-      { p_code: normalisedCode },
-    )
+  const [products, settings, user] = await Promise.all([
+    (createAdminSupabaseClient() as any)
+      .from('products')
+      .select('id, variants, category_ids, is_active, archived_at, publish_at, unpublish_at, stock_qty, stock_mode')
+      .in('id', Array.from(new Set(items.map(item => String(item.product_id)))).slice(0, 100))
+      .then((result: any) => (result.data ?? []) as Product[]),
+    getStoreSettings(),
+    getCurrentUser(),
+  ])
+  const priced = new Map(applyDeal<Product>(products.filter(product => isVisibleProduct(product)), getActiveDeal(settings)).map(product => [product.id, product]))
 
-    if (error) {
-      console.error('[validateAndApplyPromoCode]', error)
-      return null
-    }
+  const lines = items.flatMap(item => {
+    const product = priced.get(item.product_id)
+    const variant = product?.variants.find(entry => entry.weight_grams === item.weight_grams)
+    return product && variant ? [{ product_id: product.id, weight_grams: variant.weight_grams, category_ids: product.category_ids ?? [], unit_price: variant.price, quantity: item.quantity }] : []
+  })
+  if (!lines.length) return empty
 
-    const record = (Array.isArray(data) ? data[0] : data) as
-      | PromoCodeRecord
-      | null
-
-    if (!record) return null
-
-    const promoCode = mapPromoCode({
-      ...record,
-      promo_code_usages: [],
-    })
-
-    if (!promoCode.isActive || promoCode.usedCount >= promoCode.usageLimit) {
-      return null
-    }
-
-    return promoCode
-  } catch (error) {
-    console.error('[validateAndApplyPromoCode] unexpected failure:', error)
-    return null
-  }
+  const couponCode = input.couponCode?.trim().slice(0, 40) || null
+  const [promotions, context] = await Promise.all([
+    loadActivePromotions(),
+    loadCustomerContext({ userId: user?.id ?? null, email: user?.email ?? null, phone: user?.phone ?? null, couponCode }),
+  ])
+  const result = applyPromotions(lines, promotions, context)
+  return { ...result, lines: lines.map(({ product_id, weight_grams, unit_price }) => ({ product_id, weight_grams, unit_price })) }
 }
-
 export async function getUserOrders() {
   const user = await getCurrentUser()
   if (!user) return []

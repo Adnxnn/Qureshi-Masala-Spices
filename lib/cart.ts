@@ -1,16 +1,23 @@
 'use client'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { CartItem, Product, ProductVariant, PromoCode } from '@/types'
+import type { CartItem, Product, ProductVariant } from '@/types'
+
+// Only the entered coupon code is stored. Discounts are always worked out by
+// the server (previewCartTotals / placeOrder).
+export type AppliedCoupon = { code: string }
 
 type CartStore = {
   items: CartItem[]
-  appliedPromoCode: PromoCode | null
+  appliedPromoCode: AppliedCoupon | null
+  // Last discount the server calculated for this bag (for the minimum-order prompt).
+  discountPreview: number
+  setDiscountPreview: (amount: number) => void
   addItem: (product: Product, variant: ProductVariant) => void
   removeItem: (productId: string, weight: number) => void
   updateQty: (productId: string, weight: number, qty: number) => void
   clearCart: () => void
-  applyPromoCode: (promoCode: PromoCode | null) => void
+  applyPromoCode: (coupon: AppliedCoupon | null) => void
   totalItems: () => number
   totalAmount: () => number
 }
@@ -23,6 +30,8 @@ export const useCart = create<CartStore>()(
     (set, get) => ({
       items: [],
       appliedPromoCode: null,
+      discountPreview: 0,
+      setDiscountPreview: (amount) => set({ discountPreview: Math.max(0, Number(amount) || 0) }),
 
       addItem: (product, variant) => {
         const key = getCartItemKey(product.id, variant.weight_grams)
@@ -64,9 +73,9 @@ export const useCart = create<CartStore>()(
         }))
       },
 
-      clearCart: () => set({ items: [], appliedPromoCode: null }),
+      clearCart: () => set({ items: [], appliedPromoCode: null, discountPreview: 0 }),
 
-      applyPromoCode: (promoCode: PromoCode | null) => set({ appliedPromoCode: promoCode }),
+      applyPromoCode: (coupon) => set({ appliedPromoCode: coupon?.code ? { code: coupon.code } : null }),
 
       totalItems: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
 

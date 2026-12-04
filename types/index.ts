@@ -115,6 +115,9 @@ export type Order = {
   total_amount: number
   notes?: string
   items: OrderItem[]
+  subtotal_amount?: number | null
+  discount_amount?: number | null
+  applied_promotions?: Array<{ id: string; name: string; code: string | null; amount: number }>
   payment_status?: PaymentStatus
   payment_provider?: string | null
   cf_payment_id?: string | null
