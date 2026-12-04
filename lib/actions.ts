@@ -8,6 +8,8 @@ import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
 import { sendOrderEmails } from './order-emails'
 import { applyEnabledWeights, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
+import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
+import { PAYMENT_WINDOW_MINUTES, syncOrderPayment } from './payments'
 
 // ============================================
 // ADMIN SUPABASE CLIENT (for orders bypassing RLS)
@@ -553,8 +555,10 @@ export async function updateUserProfile(formData: {
 // ============================================
 // ORDERS
 // ============================================
+export type PaymentStart = { sessionId: string; mode: CashfreeMode }
+
 export type PlaceOrderResult =
-  | { success: true; order: Database['public']['Tables']['orders']['Row'] }
+  | { success: true; order: Database['public']['Tables']['orders']['Row']; payment?: PaymentStart }
   | { success: false; error: string }
 
 // Generic, customer-safe message. Next.js redacts the .message of any error
@@ -601,6 +605,13 @@ export async function placeOrder(
         success: false,
         error: `${formatWeight(disabledItem.variant.weight_grams)} packs are not available right now. Please remove ${disabledItem.product.name} (${formatWeight(disabledItem.variant.weight_grams)}) from your bag.`,
       }
+    }
+
+    // Prepaid mode: every order must be paid online before it counts.
+    const prepaid = storeSettings.online_payments_enabled
+    if (prepaid && !isCashfreeConfigured()) {
+      console.error('[placeOrder] online payments are on but Cashfree keys are missing')
+      return { success: false, error: 'Online payment is temporarily unavailable. Please try again shortly.' }
     }
 
     // Never use prices or product details supplied by the browser to decide eligibility.
@@ -677,7 +688,8 @@ export async function placeOrder(
         p_customer_pincode: formData.customer_pincode,
         p_notes: formData.notes ?? null,
         p_total_amount: total,
-        p_items: rpcItems
+        p_items: rpcItems,
+        ...(prepaid ? { p_status: 'awaiting_payment' } : {}),
       })
       .single()
 
@@ -691,6 +703,46 @@ export async function placeOrder(
         : ORDER_FAILURE_MESSAGE
 
       return { success: false, error: message }
+    }
+
+    if (prepaid) {
+      const expiresAt = new Date(Date.now() + PAYMENT_WINDOW_MINUTES * 60 * 1000)
+      // Store the promo usage on the order so an unpaid order can release it.
+      await (adminSupabase as any)
+        .from('orders')
+        .update({ promo_usage_id: redeemedUsageId, payment_provider: 'cashfree', payment_expires_at: expiresAt.toISOString() })
+        .eq('id', order.id)
+      redeemedUsageId = null
+
+      try {
+        const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.qmsfoods.in').replace(/\/$/, '')
+        const cfOrder = await createCashfreeOrder({
+          orderId: order.id,
+          amount: Number(order.total_amount),
+          customerId: user.id,
+          customerName: formData.customer_name,
+          customerEmail: formData.customer_email,
+          customerPhone: formData.customer_phone,
+          returnUrl: `${siteUrl}/payment/status?order_id=${order.id}`,
+          notifyUrl: `${siteUrl}/api/payments/cashfree/webhook`,
+          expiresAt,
+        })
+        await (adminSupabase as any)
+          .from('orders')
+          .update({ payment_session_id: cfOrder.payment_session_id })
+          .eq('id', order.id)
+
+        revalidatePath('/account')
+        return {
+          success: true,
+          order,
+          payment: { sessionId: cfOrder.payment_session_id, mode: getCashfreeConfig()!.mode },
+        }
+      } catch (paymentError) {
+        console.error('[placeOrder] Cashfree order creation failed:', paymentError)
+        await (adminSupabase as any).rpc('release_unpaid_order', { p_order_id: order.id, p_payment_status: 'failed' })
+        return { success: false, error: 'We could not start the payment. Nothing was charged. Please try again.' }
+      }
     }
 
     // The order is already safely stored. A notification failure must never
@@ -773,6 +825,53 @@ export async function getUserOrders() {
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
   return data as OrderWithItems[]
+}
+
+export async function getCheckoutOptions(): Promise<{ prepaid: boolean }> {
+  const settings = await getStoreSettings()
+  return { prepaid: settings.online_payments_enabled && isCashfreeConfigured() }
+}
+
+async function getOwnedOrder(orderId: string) {
+  const user = await getCurrentUser()
+  if (!user || !/^[0-9a-f-]{36}$/i.test(orderId)) return null
+  const { data } = await (createAdminSupabaseClient() as any)
+    .from('orders')
+    .select('id, user_id, status, payment_status, payment_session_id, payment_expires_at, total_amount')
+    .eq('id', orderId)
+    .maybeSingle()
+  return data && data.user_id === user.id ? data : null
+}
+
+// Re-open the Cashfree payment window for an unpaid order (e.g. the
+// customer closed it or the payment failed) while the order is still held.
+export async function resumeOrderPayment(
+  orderId: string,
+): Promise<{ success: true; payment: PaymentStart } | { success: false; error: string }> {
+  const order = await getOwnedOrder(orderId)
+  const config = getCashfreeConfig()
+  if (!order || !config) return { success: false, error: 'This order could not be found.' }
+  if (order.status !== 'awaiting_payment' || !order.payment_session_id) {
+    return { success: false, error: 'This order no longer needs payment.' }
+  }
+  if (order.payment_expires_at && new Date(order.payment_expires_at).getTime() < Date.now()) {
+    return { success: false, error: 'The payment window for this order has closed. Please place a new order.' }
+  }
+  return { success: true, payment: { sessionId: order.payment_session_id, mode: config.mode } }
+}
+
+export async function checkOrderPayment(orderId: string) {
+  const order = await getOwnedOrder(orderId)
+  if (!order) return null
+  if (!isCashfreeConfigured()) {
+    return { orderStatus: order.status as OrderWithItems['status'], paymentStatus: order.payment_status ?? 'not_required' }
+  }
+  try {
+    return await syncOrderPayment(order.id)
+  } catch (error) {
+    console.error('[checkOrderPayment] sync failed:', error)
+    return { orderStatus: order.status as OrderWithItems['status'], paymentStatus: order.payment_status ?? 'awaiting' }
+  }
 }
 
 

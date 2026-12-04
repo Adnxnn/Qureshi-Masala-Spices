@@ -3,6 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { createServerSupabaseClient } from '@/lib/supabaseServer'
 import { getStoreSettings } from '@/lib/store-settings'
+import { createCashfreeRefund, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from '@/lib/cashfree'
+import { syncOrderPayment } from '@/lib/payments'
+import { createAdminSupabaseClient } from '@/lib/supabaseAdmin'
 import { isEmailableStatus, sendOrderStatusEmail } from '@/lib/order-emails'
 import { PACK_WEIGHTS } from '@/types'
 import type {
@@ -130,12 +133,18 @@ export async function adminDeleteRecipe(id: string): Promise<void> {
 // ORDERS — SUPABASE
 // ============================================
 
-export async function adminGetOrders(search = ''): Promise<OrderWithItems[]> {
+// Unpaid prepaid orders are hidden unless asked for: they are not real
+// orders until the payment arrives.
+export async function adminGetOrders(search = '', includeUnpaid = false): Promise<OrderWithItems[]> {
   const supabase = await requireAdmin()
   let query = supabase
     .from('orders')
     .select('*, order_items(*)')
     .order('created_at', { ascending: false })
+
+  if (!includeUnpaid) {
+    query = query.neq('status', 'awaiting_payment')
+  }
 
   const safeSearch = search.trim().replace(/[,%()]/g, '')
   if (safeSearch) {
@@ -179,10 +188,12 @@ export async function adminUpdateOrderStatus(
   }
 
   const supabase = await requireAdmin()
+  // Orders still waiting for payment can't be moved along by hand.
   const { data: order, error } = await supabase
     .from('orders')
     .update({ status: newStatus })
     .eq('id', orderId)
+    .neq('status', 'awaiting_payment')
     .select('*, order_items(*)')
     .single()
 
@@ -218,9 +229,57 @@ export async function adminUpdateOrderStatus(
 // STORE SETTINGS — SUPABASE
 // ============================================
 
-export async function adminGetStoreSettings(): Promise<StoreSettings> {
+export async function adminGetStoreSettings(): Promise<StoreSettings & { cashfree: { configured: boolean; mode: CashfreeMode | null } }> {
   await requireAdmin()
-  return getStoreSettings()
+  const config = getCashfreeConfig()
+  return { ...(await getStoreSettings()), cashfree: { configured: Boolean(config), mode: config?.mode ?? null } }
+}
+
+// ============================================
+// PAYMENTS — CASHFREE
+// ============================================
+
+// Re-check an order's payment with Cashfree (e.g. a webhook was missed).
+export async function adminSyncPayment(orderId: string) {
+  await requireAdmin()
+  if (!isCashfreeConfigured()) throw new Error('Cashfree is not configured.')
+  const result = await syncOrderPayment(orderId)
+  revalidatePath('/admin/orders')
+  return result
+}
+
+// Refund the full paid amount of a cancelled, paid order through Cashfree.
+export async function adminRefundOrder(orderId: string): Promise<{ refundStatus: string }> {
+  const supabase = await requireAdmin()
+  const { data: order, error } = await (supabase as any)
+    .from('orders')
+    .select('id, status, payment_status, payment_amount, total_amount')
+    .eq('id', orderId)
+    .single()
+
+  if (error || !order) throw new Error('Order not found.')
+  if (order.payment_status !== 'paid') throw new Error('Only paid orders can be refunded.')
+  if (order.status !== 'cancelled') throw new Error('Cancel the order before refunding it.')
+
+  const refund = await createCashfreeRefund({
+    orderId: order.id,
+    amount: Number(order.payment_amount ?? order.total_amount),
+    refundId: `refund_${order.id.replace(/-/g, '')}`.slice(0, 40),
+    note: 'QMS order cancelled',
+  })
+
+  const refunded = String(refund.refund_status).toUpperCase() === 'SUCCESS'
+  await (createAdminSupabaseClient() as any)
+    .from('orders')
+    .update({
+      payment_status: refunded ? 'refunded' : 'refund_pending',
+      refunded_at: refunded ? new Date().toISOString() : null,
+    } as any)
+    .eq('id', order.id)
+
+  revalidatePath('/admin/orders')
+  revalidatePath('/account')
+  return { refundStatus: refund.refund_status }
 }
 
 export async function adminUpdateStoreSettings(
@@ -236,6 +295,13 @@ export async function adminUpdateStoreSettings(
   if (updates.closed_message !== undefined) {
     const message = (updates.closed_message ?? '').trim().slice(0, 500)
     payload.closed_message = message || null
+  }
+
+  if (updates.online_payments_enabled !== undefined) {
+    if (updates.online_payments_enabled && !isCashfreeConfigured()) {
+      throw new Error('Add CASHFREE_APP_ID and CASHFREE_SECRET_KEY in Vercel and redeploy before switching on online payments.')
+    }
+    payload.online_payments_enabled = Boolean(updates.online_payments_enabled)
   }
 
   if (updates.enabled_weights !== undefined) {

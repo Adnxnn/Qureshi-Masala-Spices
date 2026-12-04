@@ -14,9 +14,11 @@ import {
 } from 'lucide-react'
 import {
   adminGetOrders,
+  adminRefundOrder,
+  adminSyncPayment,
   adminUpdateOrderStatus,
 } from '@/lib/admin-actions'
-import type { OrderStatus, OrderWithItems } from '@/types'
+import type { OrderStatus, OrderWithItems, PaymentStatus } from '@/types'
 
 // Order of the delivery journey. Each button moves the order to that step
 // and emails the customer.
@@ -28,7 +30,18 @@ const FLOW: Array<{ status: OrderStatus; label: string; icon: LucideIcon }> = [
   { status: 'delivered', label: 'Delivered', icon: Home },
 ]
 
+const PAYMENT_BADGE: Record<PaymentStatus, { label: string; className: string } | null> = {
+  not_required: null,
+  awaiting: { label: 'Awaiting payment', className: 'border-amber-400/30 text-amber-300' },
+  paid: { label: 'Paid', className: 'border-green-400/30 text-green-300' },
+  failed: { label: 'Payment failed', className: 'border-red-400/30 text-red-300' },
+  expired: { label: 'Payment expired', className: 'border-white/15 text-white/45' },
+  refund_pending: { label: 'Refund processing', className: 'border-blue-400/30 text-blue-300' },
+  refunded: { label: 'Refunded', className: 'border-blue-400/30 text-blue-300' },
+}
+
 const STATUS_LABEL: Record<OrderStatus, string> = {
+  awaiting_payment: 'Awaiting payment',
   pending: 'Pending',
   confirmed: 'Confirmed',
   packed: 'Packed',
@@ -40,6 +53,7 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 }
 
 const STATUS_COLOR: Record<OrderStatus, string> = {
+  awaiting_payment: 'text-white/45',
   pending: 'text-amber-400',
   confirmed: 'text-blue-400',
   packed: 'text-cyan-400',
@@ -61,18 +75,48 @@ export default function AdminOrdersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [updating, setUpdating] = useState<{ id: string; status: OrderStatus } | null>(null)
+  const [showUnpaid, setShowUnpaid] = useState(false)
+  const [paymentBusy, setPaymentBusy] = useState<string | null>(null)
 
   const fetchOrders = useCallback(async () => {
     try {
       setError('')
-      const fetchedOrders = await adminGetOrders()
+      const fetchedOrders = await adminGetOrders('', showUnpaid)
       setOrders(fetchedOrders)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load orders.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [showUnpaid])
+
+  const handleRefund = async (order: OrderWithItems) => {
+    const amount = Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')
+    if (!window.confirm(`Refund ₹${amount} to ${order.customer_name} through Cashfree?\n\nThis cannot be undone.`)) return
+    try {
+      setPaymentBusy(order.id)
+      const result = await adminRefundOrder(order.id)
+      toast.success(`Refund ${String(result.refundStatus).toLowerCase()}.`)
+      await fetchOrders()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Refund failed.')
+    } finally {
+      setPaymentBusy(null)
+    }
+  }
+
+  const handleRecheck = async (order: OrderWithItems) => {
+    try {
+      setPaymentBusy(order.id)
+      const result = await adminSyncPayment(order.id)
+      toast.success(`Payment status: ${result?.paymentStatus ?? 'unknown'}`)
+      await fetchOrders()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not check payment.')
+    } finally {
+      setPaymentBusy(null)
+    }
+  }
 
   useEffect(() => {
     void fetchOrders()
@@ -118,11 +162,17 @@ export default function AdminOrdersPage() {
           </p>
           <h1 className="royal-title text-5xl sm:text-6xl">Orders</h1>
         </div>
-        {!loading ? (
-          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/50">
-            {orders.length} total
-          </span>
-        ) : null}
+        <div className="flex flex-col items-end gap-2">
+          {!loading ? (
+            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/50">
+              {orders.length} total
+            </span>
+          ) : null}
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-white/55">
+            <input type="checkbox" checked={showUnpaid} onChange={(event) => setShowUnpaid(event.target.checked)} />
+            Show unpaid orders
+          </label>
+        </div>
       </div>
 
       {error && (
@@ -138,7 +188,10 @@ export default function AdminOrdersPage() {
           {orders.map((order) => {
             const currentIndex = flowIndex(order.status)
             const isCancelled = order.status === 'cancelled'
-            const isBusy = updating?.id === order.id
+            const awaitingPayment = order.status === 'awaiting_payment'
+            const isBusy = updating?.id === order.id || paymentBusy === order.id
+            const paymentBadge = PAYMENT_BADGE[(order.payment_status ?? 'not_required') as PaymentStatus]
+            const needsRefund = isCancelled && order.payment_status === 'paid'
 
             return (
               <article
@@ -156,6 +209,14 @@ export default function AdminOrdersPage() {
                       >
                         {STATUS_LABEL[order.status] ?? order.status}
                       </span>
+                      {paymentBadge && (
+                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${paymentBadge.className}`}>
+                          {paymentBadge.label}
+                        </span>
+                      )}
+                      {order.cf_payment_id && (
+                        <span className="font-mono text-[10px] text-white/35">Cashfree #{order.cf_payment_id}</span>
+                      )}
                     </div>
 
                     <div className="font-medium text-white">{order.customer_name}</div>
@@ -224,7 +285,29 @@ export default function AdminOrdersPage() {
                   </p>
                 )}
 
-                <div>
+                {(awaitingPayment || needsRefund || order.payment_status === 'refund_pending') && (
+                  <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-xs text-white/60">
+                    <span className="flex-1">
+                      {awaitingPayment
+                        ? 'Waiting for the customer to pay. Unpaid orders are cancelled automatically after 30 minutes.'
+                        : needsRefund
+                          ? 'This order was paid but is cancelled. Refund the customer.'
+                          : 'Refund is being processed by Cashfree.'}
+                    </span>
+                    {(awaitingPayment || order.payment_status === 'refund_pending') && (
+                      <button type="button" disabled={isBusy} onClick={() => void handleRecheck(order)} className="rounded-[2px] border border-white/15 px-3 py-2 text-white/80 hover:border-gold/50 disabled:opacity-50">
+                        Recheck payment
+                      </button>
+                    )}
+                    {needsRefund && (
+                      <button type="button" disabled={isBusy} onClick={() => void handleRefund(order)} className="rounded-[2px] border border-red-400/40 px-3 py-2 text-red-300 hover:bg-red-500/10 disabled:opacity-50">
+                        Refund ₹{Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!awaitingPayment && <div>
                   <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">
                     Update status · customer gets an email
                   </p>
@@ -279,7 +362,7 @@ export default function AdminOrdersPage() {
                       {isCancelled ? 'Cancelled' : 'Cancel order'}
                     </button>
                   </div>
-                </div>
+                </div>}
               </article>
             )
           })}

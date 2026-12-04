@@ -9,7 +9,8 @@ import { z } from "zod";
 import toast from "react-hot-toast";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Gift, MapPin, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles, Trash2 } from "lucide-react";
 import { useCart } from "@/lib/cart";
-import { getCurrentUser, placeOrder, updateUserProfile, validateAndApplyPromoCode } from "@/lib/actions";
+import { getCheckoutOptions, getCurrentUser, placeOrder, updateUserProfile, validateAndApplyPromoCode } from "@/lib/actions";
+import { openCashfreeCheckout } from "@/lib/cashfree-client";
 import { calculateOrderTotal, MINIMUM_ORDER_AMOUNT } from "@/lib/utils";
 import type { CartItem, PlaceOrderPayload, PromoCode, User } from "@/types";
 import styles from "./OrderPage.module.css";
@@ -96,6 +97,8 @@ export default function OrderPage() {
   } = useCart();
 
   const [user, setUser] = useState<User | null>(null);
+  const [prepaid, setPrepaid] = useState(false);
+  const [redirectingToPayment, setRedirectingToPayment] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitted, setSubmitted] = useState(false);
   const [orderId, setOrderId] = useState("");
@@ -157,8 +160,12 @@ export default function OrderPage() {
   useEffect(() => {
     async function loadUser() {
       try {
-        const userData = await getCurrentUser();
+        const [userData, options] = await Promise.all([
+          getCurrentUser(),
+          getCheckoutOptions().catch(() => ({ prepaid: false })),
+        ]);
         setUser(userData);
+        setPrepaid(options.prepaid);
 
         if (userData) {
           reset({
@@ -311,6 +318,20 @@ Please confirm this order.`,
         return;
       }
 
+      // Prepaid: the order is held while the customer pays on Cashfree.
+      // If they close the payment page, they can retry from My orders.
+      if (result.payment) {
+        setRedirectingToPayment(true);
+        clearCart();
+        try {
+          await openCashfreeCheckout(result.payment);
+        } catch (paymentError) {
+          console.error("Cashfree checkout failed to open:", paymentError);
+          window.location.assign(`/payment/status?order_id=${result.order.id}`);
+        }
+        return;
+      }
+
       const generatedOrderId = String(result.order.id);
       const confirmedTotal = Number(result.order.total_amount);
       const confirmedTotals: OrderTotals = {
@@ -346,6 +367,7 @@ Please confirm this order.`,
   };
 
   if (loading) return <div className={styles.page}><div className={styles.loading} role="status">Preparing your cart…</div></div>;
+  if (redirectingToPayment) return <div className={styles.page}><div className={styles.loading} role="status">Opening secure payment…</div></div>;
   if (submitted && orderData) return <OrderSuccess orderId={orderId} orderItems={lastOrderItems} orderTotals={lastOrderTotals} openWhatsApp={openWhatsApp} />;
 
   const packCount = items.reduce((count, item) => count + item.quantity, 0);
@@ -355,7 +377,7 @@ Please confirm this order.`,
         <Link href="/shop" className={styles.back}><ArrowLeft size={17} /> Back to spices</Link>
         <p className={styles.kicker}><Sparkles size={16} /> THE GOOD PART BEGINS HERE</p>
         <h1>Your bag, <em>beautifully seasoned.</em></h1>
-        <p>One easy place to review your blends and tell us where to send them. We’ll confirm your order personally on WhatsApp.</p>
+        <p>{prepaid ? 'One easy place to review your blends, tell us where to send them and pay securely.' : 'One easy place to review your blends and tell us where to send them. We’ll confirm your order personally on WhatsApp.'}</p>
       </div>
       <div className={styles.heroArt} aria-hidden="true"><span className={styles.orbitOne} /><span className={styles.orbitTwo} /><span className={styles.sparkOne}>✦</span><span className={styles.sparkTwo}>✳</span><span className={styles.heroWord}>Q</span></div>
     </div>
@@ -363,7 +385,7 @@ Please confirm this order.`,
       <div className={styles.journey} aria-label="How ordering works">
         <div><span>01</span><strong>Choose your spices</strong><Check size={15} /></div>
         <div><span>02</span><strong>Share your details</strong><span className={styles.journeyDash} /></div>
-        <div><span>03</span><strong>Confirm on WhatsApp</strong><MessageCircle size={16} /></div>
+        <div><span>03</span><strong>{prepaid ? 'Pay securely' : 'Confirm on WhatsApp'}</strong>{prepaid ? <ShieldCheck size={16} /> : <MessageCircle size={16} />}</div>
       </div>
       {items.length === 0 ? <div className={styles.empty}>
         <div className={styles.emptyIcon}><ShoppingBag size={36} /></div>
@@ -408,16 +430,16 @@ Please confirm this order.`,
             <div className={styles.summaryBody}>
               <div className={styles.miniItems}>{items.map(item => <div key={`${item.product.id}-${item.variant.weight_grams}`}><span>{item.product.name} <small>{formatWeight(item.variant.weight_grams)} × {item.quantity}</small></span><strong>{money(item.variant.price * item.quantity)}</strong></div>)}</div>
               <div className={styles.promo}>{appliedPromoCode ? <div className={styles.applied}><span><Check size={16} /> {appliedPromoCode.code} applied</span><button type="button" onClick={handleRemovePromo}>Remove</button></div> : <><label htmlFor="promo-code">Have a promo code?</label><div className={styles.promoEntry}><input id="promo-code" value={promoInput} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void handleApplyPromo() } }} onChange={event => { setPromoInput(event.target.value); setPromoError('') }} placeholder="Enter your code" /><button type="button" disabled={applyingPromo} onClick={handleApplyPromo}>{applyingPromo ? 'Checking…' : 'Apply'}</button></div>{promoError && <p role="alert" className={styles.error}>{promoError}</p>}</>}</div>
-              <div className={styles.totals}><div><span>Spices subtotal</span><strong>{money(currentTotals.subtotal)}</strong></div>{currentTotals.discount > 0 && <div className={styles.discount}><span>Discount</span><strong>−{money(currentTotals.discount)}</strong></div>}<div className={styles.totalLine}><span>Product total</span><strong>{money(currentTotals.total)}</strong></div><p>Delivery charge is quoted separately on WhatsApp before you confirm.</p></div>
+              <div className={styles.totals}><div><span>Spices subtotal</span><strong>{money(currentTotals.subtotal)}</strong></div>{currentTotals.discount > 0 && <div className={styles.discount}><span>Discount</span><strong>−{money(currentTotals.discount)}</strong></div>}<div className={styles.totalLine}><span>Product total</span><strong>{money(currentTotals.total)}</strong></div><p>{prepaid ? 'You pay this amount now. Your order is confirmed once payment succeeds.' : 'Delivery charge is quoted separately on WhatsApp before you confirm.'}</p></div>
               {!minimumReached && <p className={styles.minimumHint}>Minimum order {money(MINIMUM_ORDER_AMOUNT)} after discounts · add {money(amountRemaining)} more to continue.</p>}
-              {user ? <button type="submit" disabled={isSubmitting || !minimumReached} className={styles.submit}><MessageCircle size={19} /> {isSubmitting ? 'Sending your request…' : minimumReached ? 'Send order request' : `Add ${money(amountRemaining)} more`} <ArrowRight size={18} /></button> : <Link href="/login?next=/order" className={styles.submit}>Sign in to place order <ArrowRight size={18} /></Link>}
-              <p className={styles.paymentNote}><ShieldCheck size={16} /> No payment is collected on this website.</p>
+              {user ? <button type="submit" disabled={isSubmitting || !minimumReached} className={styles.submit}>{prepaid ? <ShieldCheck size={19} /> : <MessageCircle size={19} />} {isSubmitting ? (prepaid ? 'Starting payment…' : 'Sending your request…') : minimumReached ? (prepaid ? `Pay ${money(currentTotals.total)} securely` : 'Send order request') : `Add ${money(amountRemaining)} more`} <ArrowRight size={18} /></button> : <Link href="/login?next=/order" className={styles.submit}>Sign in to place order <ArrowRight size={18} /></Link>}
+              <p className={styles.paymentNote}><ShieldCheck size={16} /> {prepaid ? 'Secure payment by Cashfree: UPI, cards and netbanking.' : 'No payment is collected on this website.'}</p>
             </div>
           </div>
           <div className={styles.help}><span>NEED A HAND?</span><p>Questions about a blend or your order?</p><Link href="/contact">Talk to us <ArrowRight size={16} /></Link></div>
         </aside>
       </form>}
     </div>
-    {items.length > 0 && <div className={styles.mobileBar}><div><span>{minimumReached ? 'Ready to order' : `${money(amountRemaining)} to minimum`} <small>{minimumReached ? 'delivery extra' : `${money(MINIMUM_ORDER_AMOUNT)} minimum · after discounts`}</small></span><strong>{money(currentTotals.total)}</strong></div>{!user ? <Link href="/login?next=/order" className={styles.mobileShop}>Sign in <ArrowRight size={17} /></Link> : minimumReached ? <button type="submit" form="delivery-checkout-form" disabled={isSubmitting}>{isSubmitting ? 'Sending…' : 'Send request'} <ArrowRight size={17} /></button> : <Link href="/shop" className={styles.mobileShop}>Add spices <ArrowRight size={17} /></Link>}</div>}
+    {items.length > 0 && <div className={styles.mobileBar}><div><span>{minimumReached ? 'Ready to order' : `${money(amountRemaining)} to minimum`} <small>{minimumReached ? 'delivery extra' : `${money(MINIMUM_ORDER_AMOUNT)} minimum · after discounts`}</small></span><strong>{money(currentTotals.total)}</strong></div>{!user ? <Link href="/login?next=/order" className={styles.mobileShop}>Sign in <ArrowRight size={17} /></Link> : minimumReached ? <button type="submit" form="delivery-checkout-form" disabled={isSubmitting}>{isSubmitting ? (prepaid ? 'Starting…' : 'Sending…') : (prepaid ? 'Pay now' : 'Send request')} <ArrowRight size={17} /></button> : <Link href="/shop" className={styles.mobileShop}>Add spices <ArrowRight size={17} /></Link>}</div>}
   </div>;
 }

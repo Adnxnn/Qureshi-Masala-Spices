@@ -6,7 +6,8 @@ import { useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import { Check, LogOut, MapPin, PackageCheck, UserRound, XCircle } from 'lucide-react'
-import { getCurrentUser, getUserOrders, updateUserProfile } from '@/lib/actions'
+import { getCurrentUser, getUserOrders, resumeOrderPayment, updateUserProfile } from '@/lib/actions'
+import { openCashfreeCheckout } from '@/lib/cashfree-client'
 import { signOutEverywhere } from '@/components/site/AccountMenu'
 import type { OrderStatus, OrderWithItems, User } from '@/types'
 
@@ -36,6 +37,7 @@ const TRACK_STEPS: Array<{ status: OrderStatus; label: string }> = [
 ]
 
 const STATUS_TEXT: Record<OrderStatus, string> = {
+  awaiting_payment: 'Waiting for payment. Your items are held for 30 minutes.',
   pending: 'Order placed — we will confirm it soon.',
   confirmed: 'Confirmed — we are preparing your order.',
   packed: 'Packed and ready to leave our kitchen.',
@@ -70,11 +72,47 @@ function formatWeight(grams: number) {
   return grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`
 }
 
-function OrderTracker({ status }: { status: OrderStatus }) {
+function CompletePayment({ orderId }: { orderId: string }) {
+  const [busy, setBusy] = useState(false)
+  async function pay() {
+    setBusy(true)
+    const result = await resumeOrderPayment(orderId)
+    if ('error' in result) {
+      toast.error(result.error)
+      setBusy(false)
+      return
+    }
+    try {
+      await openCashfreeCheckout(result.payment)
+    } catch {
+      toast.error('The payment window could not open. Please try again.')
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-white/85">{STATUS_TEXT.awaiting_payment}</p>
+      <button type="button" onClick={() => void pay()} disabled={busy} className="royal-button shrink-0 disabled:opacity-60">
+        {busy ? 'Opening…' : 'Complete payment'}
+      </button>
+    </div>
+  )
+}
+
+function OrderTracker({ status, paymentStatus, orderId }: { status: OrderStatus; paymentStatus?: string; orderId: string }) {
+  if (status === 'awaiting_payment') return <CompletePayment orderId={orderId} />
   if (status === 'cancelled') {
+    const note =
+      paymentStatus === 'expired'
+        ? 'Payment was not completed in time, so this order was cancelled.'
+        : paymentStatus === 'refunded'
+          ? 'This order was cancelled and your payment has been refunded.'
+          : paymentStatus === 'refund_pending' || paymentStatus === 'paid'
+            ? 'This order was cancelled. Your refund is being processed.'
+            : STATUS_TEXT.cancelled
     return (
       <p className="flex items-center gap-2 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-        <XCircle size={17} aria-hidden="true" /> {STATUS_TEXT.cancelled}
+        <XCircle size={17} aria-hidden="true" /> {note}
       </p>
     )
   }
@@ -301,7 +339,7 @@ function AccountContent() {
                       <p className="font-display text-2xl text-cream">{formatCurrency(Number(order.total_amount))}</p>
                     </div>
 
-                    <OrderTracker status={order.status} />
+                    <OrderTracker status={order.status} paymentStatus={order.payment_status} orderId={order.id} />
 
                     <div className="mt-5 divide-y divide-white/10 border-t border-white/10">
                       {order.order_items?.map((item) => (

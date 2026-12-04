@@ -43,8 +43,10 @@ function Toggle({
   )
 }
 
+type SettingsWithPayments = StoreSettings & { cashfree: { configured: boolean; mode: 'sandbox' | 'production' | null } }
+
 export default function AdminSettingsPage() {
-  const [settings, setSettings] = useState<StoreSettings | null>(null)
+  const [settings, setSettings] = useState<SettingsWithPayments | null>(null)
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -63,7 +65,7 @@ export default function AdminSettingsPage() {
       setSaving(key)
       setError('')
       const saved = await adminUpdateStoreSettings(updates)
-      setSettings(saved)
+      setSettings((current) => (current ? { ...current, ...saved } : current))
       toast.success(successText)
     } catch (err) {
       const text = err instanceof Error ? err.message : 'Unable to save settings.'
@@ -155,6 +157,35 @@ export default function AdminSettingsPage() {
           >
             {saving === 'message' ? 'Saving…' : 'Save message'}
           </button>
+        </div>
+      </section>
+
+      <section className="mb-6 rounded-[2px] border border-white/10 bg-dark p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Online payments (Cashfree)</h2>
+            <p className="mt-1 text-sm leading-6 text-white/50">
+              {settings.online_payments_enabled
+                ? 'On: every order must be paid online before it reaches you.'
+                : 'Off: orders are sent as requests and confirmed on WhatsApp.'}
+            </p>
+            <p className={`mt-2 text-xs ${settings.cashfree.configured ? 'text-green-400' : 'text-amber-300'}`}>
+              {settings.cashfree.configured
+                ? `Cashfree keys found · ${settings.cashfree.mode === 'production' ? 'LIVE mode' : 'TEST (sandbox) mode'}`
+                : 'Cashfree keys not added yet. Add them in Vercel to enable this switch.'}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            {saving === 'payments' && <Loader2 size={18} className="animate-spin text-gold" aria-hidden="true" />}
+            <Toggle
+              label="Online payments"
+              checked={settings.online_payments_enabled}
+              disabled={saving !== null || (!settings.cashfree.configured && !settings.online_payments_enabled)}
+              onChange={(next) =>
+                void save('payments', { online_payments_enabled: next }, next ? 'Online payments switched on.' : 'Online payments switched off.')
+              }
+            />
+          </div>
         </div>
       </section>
 

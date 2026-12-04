@@ -6,6 +6,7 @@ import type { OrderStatus } from '@/types'
 export const dynamic = 'force-dynamic'
 
 const STATUS_STYLES: Record<OrderStatus, string> = {
+  awaiting_payment: 'bg-white/10 text-white/50',
   pending: 'bg-amber-500/15 text-amber-300',
   confirmed: 'bg-blue-500/15 text-blue-300',
   packed: 'bg-cyan-500/15 text-cyan-300',

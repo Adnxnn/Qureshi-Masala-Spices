@@ -7,6 +7,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   accepting_orders: true,
   closed_message: null,
   enabled_weights: [...PACK_WEIGHTS],
+  online_payments_enabled: false,
 }
 
 // If the settings row can't be read, fall back to "open, all sizes" so a
@@ -16,7 +17,7 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     const supabase = createServerSupabaseClient()
     const { data, error } = await (supabase as any)
       .from('store_settings')
-      .select('accepting_orders, closed_message, enabled_weights')
+      .select('*')
       .eq('id', 1)
       .maybeSingle()
 
@@ -31,6 +32,7 @@ export async function getStoreSettings(): Promise<StoreSettings> {
       enabled_weights: Array.isArray(data.enabled_weights)
         ? data.enabled_weights.map(Number)
         : [...PACK_WEIGHTS],
+      online_payments_enabled: data.online_payments_enabled === true,
     }
   } catch (error) {
     console.error('[store-settings] unexpected failure:', error)

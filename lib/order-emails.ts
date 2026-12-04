@@ -166,7 +166,7 @@ function adminEmail({ order, formData }: OrderEmailInput, siteUrl: string) {
 // ORDER STATUS UPDATE EMAILS
 // ============================================
 
-export type EmailableStatus = Exclude<OrderStatus, 'pending' | 'dispatched'>
+export type EmailableStatus = Exclude<OrderStatus, 'pending' | 'dispatched' | 'awaiting_payment'>
 
 const STATUS_COPY: Record<EmailableStatus, { label: string; subject: string; heading: string; body: string }> = {
   confirmed: {

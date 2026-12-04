@@ -22,6 +22,7 @@ export type Product = {
 }
 
 export type OrderStatus =
+  | 'awaiting_payment' // prepaid order created, payment not yet received
   | 'pending'
   | 'confirmed'
   | 'packed'
@@ -37,7 +38,17 @@ export type StoreSettings = {
   accepting_orders: boolean
   closed_message: string | null
   enabled_weights: number[]
+  online_payments_enabled: boolean
 }
+
+export type PaymentStatus =
+  | 'not_required' // older pay-later orders
+  | 'awaiting'
+  | 'paid'
+  | 'failed'
+  | 'expired'
+  | 'refund_pending'
+  | 'refunded'
 
 export type Order = {
   id: string
@@ -53,6 +64,15 @@ export type Order = {
   total_amount: number
   notes?: string
   items: OrderItem[]
+  payment_status?: PaymentStatus
+  payment_provider?: string | null
+  cf_payment_id?: string | null
+  payment_amount?: number | null
+  payment_session_id?: string | null
+  payment_expires_at?: string | null
+  paid_at?: string | null
+  refunded_at?: string | null
+  promo_usage_id?: string | null
 }
 
 export type OrderWithItems = Order & {
