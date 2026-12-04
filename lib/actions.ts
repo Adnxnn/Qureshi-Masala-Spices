@@ -1,6 +1,5 @@
 'use server'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import type { CartItem, User, OrderWithItems, PlaceOrderPayload, Product, ProductVariant, Database, PromoCode } from '@/types'
 import { createServerSupabaseClient } from './supabaseServer'
@@ -504,12 +503,13 @@ export async function verifyAdminLoginCode(formData: {
   return { success: true }
 }
 
+// The caller reloads the page afterwards so every part of the UI
+// (header, cart prompts, account page) forgets the signed-in user at once.
 export async function logoutUser() {
   const supabase = createServerSupabaseClient()
   await supabase.auth.signOut()
-
-  revalidatePath('/')
-  redirect('/')
+  revalidatePath('/', 'layout')
+  return { success: true as const }
 }
 
 export async function updateUserProfile(formData: {
@@ -577,6 +577,9 @@ export async function placeOrder(
 
   try {
     const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Please sign in to place your order.' }
+    }
     adminSupabase = createAdminSupabaseClient()
 
     if (!Array.isArray(formData.items) || formData.items.length === 0) {

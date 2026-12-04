@@ -387,7 +387,7 @@ Please confirm this order.`,
           <section className={styles.section} aria-labelledby="delivery-heading">
             <div className={styles.sectionHead}><div><p className={styles.sectionIndex}>02 / DELIVERY DETAILS</p><h2 id="delivery-heading">Where should it go?</h2><p>Just the essentials to prepare your order.</p></div><MapPin size={24} /></div>
             <div className={styles.formBody}>
-              {!user && <p className={styles.signIn}>Already ordered with us? <Link href="/login">Sign in to fill your details</Link>. Or carry on as a guest.</p>}
+              {!user ? <div className={styles.signIn}><p><strong>Sign in to check out.</strong> It takes a few seconds with an email code, and lets you track your order afterwards.</p><Link href="/login?next=/order" className={styles.primaryLink}>Sign in or create account <ArrowRight size={18} /></Link></div> : <>
               <div className={styles.fields}>
                 <CheckoutInput id="customer_name" label="Full name" placeholder="Your full name" autoComplete="name" register={register} errors={errors} />
                 <CheckoutInput id="customer_phone" label="Phone / WhatsApp" type="tel" placeholder="+91 98765 43210" autoComplete="tel" register={register} errors={errors} />
@@ -398,6 +398,7 @@ Please confirm this order.`,
                 <div className={styles.field}><label htmlFor="notes">Order notes <span>(optional)</span></label><textarea id="notes" rows={2} placeholder="Delivery instructions or anything we should know" {...register('notes')} /></div>
               </div>
               <div className={styles.giftBlock}><label className={styles.giftToggle}><input type="checkbox" checked={includeGiftNote} onChange={event => setIncludeGiftNote(event.target.checked)} /><Gift size={19} /><span><strong>Sending this as a gift?</strong><small>Add a personal note for our team to include with your request.</small></span></label>{includeGiftNote && <div className={styles.field}><label htmlFor="gift-message">Your gift note</label><textarea id="gift-message" rows={2} maxLength={240} value={giftMessage} onChange={event => setGiftMessage(event.target.value)} placeholder="Write a little something…" /><small>{giftMessage.length}/240 characters · gift arrangements confirmed on WhatsApp</small></div>}</div>
+              </>}
             </div>
           </section>
         </div>
@@ -409,7 +410,7 @@ Please confirm this order.`,
               <div className={styles.promo}>{appliedPromoCode ? <div className={styles.applied}><span><Check size={16} /> {appliedPromoCode.code} applied</span><button type="button" onClick={handleRemovePromo}>Remove</button></div> : <><label htmlFor="promo-code">Have a promo code?</label><div className={styles.promoEntry}><input id="promo-code" value={promoInput} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void handleApplyPromo() } }} onChange={event => { setPromoInput(event.target.value); setPromoError('') }} placeholder="Enter your code" /><button type="button" disabled={applyingPromo} onClick={handleApplyPromo}>{applyingPromo ? 'Checking…' : 'Apply'}</button></div>{promoError && <p role="alert" className={styles.error}>{promoError}</p>}</>}</div>
               <div className={styles.totals}><div><span>Spices subtotal</span><strong>{money(currentTotals.subtotal)}</strong></div>{currentTotals.discount > 0 && <div className={styles.discount}><span>Discount</span><strong>−{money(currentTotals.discount)}</strong></div>}<div className={styles.totalLine}><span>Product total</span><strong>{money(currentTotals.total)}</strong></div><p>Delivery charge is quoted separately on WhatsApp before you confirm.</p></div>
               {!minimumReached && <p className={styles.minimumHint}>Minimum order {money(MINIMUM_ORDER_AMOUNT)} after discounts · add {money(amountRemaining)} more to continue.</p>}
-              <button type="submit" disabled={isSubmitting || !minimumReached} className={styles.submit}><MessageCircle size={19} /> {isSubmitting ? 'Sending your request…' : minimumReached ? 'Send order request' : `Add ${money(amountRemaining)} more`} <ArrowRight size={18} /></button>
+              {user ? <button type="submit" disabled={isSubmitting || !minimumReached} className={styles.submit}><MessageCircle size={19} /> {isSubmitting ? 'Sending your request…' : minimumReached ? 'Send order request' : `Add ${money(amountRemaining)} more`} <ArrowRight size={18} /></button> : <Link href="/login?next=/order" className={styles.submit}>Sign in to place order <ArrowRight size={18} /></Link>}
               <p className={styles.paymentNote}><ShieldCheck size={16} /> No payment is collected on this website.</p>
             </div>
           </div>
@@ -417,6 +418,6 @@ Please confirm this order.`,
         </aside>
       </form>}
     </div>
-    {items.length > 0 && <div className={styles.mobileBar}><div><span>{minimumReached ? 'Ready to order' : `${money(amountRemaining)} to minimum`} <small>{minimumReached ? 'delivery extra' : `${money(MINIMUM_ORDER_AMOUNT)} minimum · after discounts`}</small></span><strong>{money(currentTotals.total)}</strong></div>{minimumReached ? <button type="submit" form="delivery-checkout-form" disabled={isSubmitting}>{isSubmitting ? 'Sending…' : 'Send request'} <ArrowRight size={17} /></button> : <Link href="/shop" className={styles.mobileShop}>Add spices <ArrowRight size={17} /></Link>}</div>}
+    {items.length > 0 && <div className={styles.mobileBar}><div><span>{minimumReached ? 'Ready to order' : `${money(amountRemaining)} to minimum`} <small>{minimumReached ? 'delivery extra' : `${money(MINIMUM_ORDER_AMOUNT)} minimum · after discounts`}</small></span><strong>{money(currentTotals.total)}</strong></div>{!user ? <Link href="/login?next=/order" className={styles.mobileShop}>Sign in <ArrowRight size={17} /></Link> : minimumReached ? <button type="submit" form="delivery-checkout-form" disabled={isSubmitting}>{isSubmitting ? 'Sending…' : 'Send request'} <ArrowRight size={17} /></button> : <Link href="/shop" className={styles.mobileShop}>Add spices <ArrowRight size={17} /></Link>}</div>}
   </div>;
 }

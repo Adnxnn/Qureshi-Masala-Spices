@@ -1,28 +1,55 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
-import { LogOut, MapPin, PackageCheck, UserRound } from 'lucide-react'
-import {
-  getCurrentUser,
-  getUserOrders,
-  logoutUser,
-  updateUserProfile,
-} from '@/lib/actions'
-import type { OrderWithItems, User } from '@/types'
-import { createClient } from '@/lib/supabaseClient'
-import { toE164Phone } from '@/lib/phone'
+import { Check, LogOut, MapPin, PackageCheck, UserRound, XCircle } from 'lucide-react'
+import { getCurrentUser, getUserOrders, updateUserProfile } from '@/lib/actions'
+import { signOutEverywhere } from '@/components/site/AccountMenu'
+import type { OrderStatus, OrderWithItems, User } from '@/types'
 
-type AccountTab = 'profile' | 'orders'
+type AccountTab = 'orders' | 'address' | 'details'
 
 type ProfileFormValues = {
   full_name: string
   phone: string
-  address?: string
-  city?: string
-  pincode?: string
+  address: string
+  city: string
+  pincode: string
+}
+
+const TABS: Array<{ id: AccountTab; label: string; icon: typeof UserRound }> = [
+  { id: 'orders', label: 'My orders', icon: PackageCheck },
+  { id: 'address', label: 'Saved address', icon: MapPin },
+  { id: 'details', label: 'Account details', icon: UserRound },
+]
+
+const TRACK_STEPS: Array<{ status: OrderStatus; label: string }> = [
+  { status: 'pending', label: 'Placed' },
+  { status: 'confirmed', label: 'Confirmed' },
+  { status: 'packed', label: 'Packed' },
+  { status: 'shipped', label: 'Shipped' },
+  { status: 'in_transit', label: 'In transit' },
+  { status: 'delivered', label: 'Delivered' },
+]
+
+const STATUS_TEXT: Record<OrderStatus, string> = {
+  pending: 'Order placed — we will confirm it soon.',
+  confirmed: 'Confirmed — we are preparing your order.',
+  packed: 'Packed and ready to leave our kitchen.',
+  shipped: 'Shipped — handed over for delivery.',
+  in_transit: 'On its way to you.',
+  dispatched: 'Shipped — handed over for delivery.',
+  delivered: 'Delivered. Enjoy your spices!',
+  cancelled: 'This order was cancelled.',
+}
+
+function tabFromHash(hash: string): AccountTab {
+  if (hash === '#address') return 'address'
+  if (hash === '#details' || hash === '#profile') return 'details'
+  return 'orders'
 }
 
 function formatDate(dateString: string) {
@@ -36,54 +63,72 @@ function formatDate(dateString: string) {
 }
 
 function formatCurrency(value: number) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(value)
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value)
 }
 
-function getStatusColor(status: string) {
-  const colors: Record<string, string> = {
-    pending: 'border-yellow-400/20 bg-yellow-400/10 text-yellow-300',
-    confirmed: 'border-blue-400/20 bg-blue-400/10 text-blue-300',
-    packed: 'border-cyan-400/20 bg-cyan-400/10 text-cyan-300',
-    shipped: 'border-purple-400/20 bg-purple-400/10 text-purple-300',
-    in_transit: 'border-orange-400/20 bg-orange-400/10 text-orange-300',
-    dispatched: 'border-orange-400/20 bg-orange-400/10 text-orange-300',
-    delivered: 'border-green-400/20 bg-green-400/10 text-green-300',
-    cancelled: 'border-red-400/20 bg-red-400/10 text-red-300',
+function formatWeight(grams: number) {
+  return grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`
+}
+
+function OrderTracker({ status }: { status: OrderStatus }) {
+  if (status === 'cancelled') {
+    return (
+      <p className="flex items-center gap-2 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <XCircle size={17} aria-hidden="true" /> {STATUS_TEXT.cancelled}
+      </p>
+    )
   }
-  return colors[status] || 'border-white/10 bg-white/5 text-white/60'
+  const normalised = status === 'dispatched' ? 'shipped' : status
+  const current = Math.max(0, TRACK_STEPS.findIndex((step) => step.status === normalised))
+
+  return (
+    <div>
+      <ol className="grid grid-cols-6 gap-1.5" aria-label="Order progress">
+        {TRACK_STEPS.map((step, index) => {
+          const done = index <= current
+          return (
+            <li key={step.status} aria-current={index === current ? 'step' : undefined} className="min-w-0">
+              <div className={`h-1.5 rounded-full ${done ? 'bg-gold' : 'bg-white/10'}`} />
+              <p className={`mt-2 truncate text-[10px] font-semibold uppercase tracking-wide sm:text-[11px] ${index === current ? 'text-gold' : done ? 'text-white/70' : 'text-white/35'}`}>
+                {done && index < current ? <Check size={11} className="mr-0.5 inline" aria-hidden="true" /> : null}
+                {step.label}
+              </p>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="mt-3 text-sm text-white/75">{STATUS_TEXT[status]}</p>
+    </div>
+  )
 }
 
 export default function AccountPage() {
+  return (
+    <Suspense fallback={<div className="royal-page min-h-[60vh]" />}>
+      <AccountContent />
+    </Suspense>
+  )
+}
+
+function AccountContent() {
   const [user, setUser] = useState<User | null>(null)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
   const [loading, setLoading] = useState(true)
-  const [loggingOut, setLoggingOut] = useState(false)
-  const [activeTab, setActiveTab] = useState<AccountTab>('profile')
-  const [verifiedPhone, setVerifiedPhone] = useState('')
-  const [phoneToVerify, setPhoneToVerify] = useState('')
-  const [phoneCode, setPhoneCode] = useState('')
-  const [phonePending, setPhonePending] = useState(false)
-  const [phoneBusy, setPhoneBusy] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [activeTab, setActiveTab] = useState<AccountTab>('orders')
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<ProfileFormValues>()
 
-  useEffect(() => {
-    const syncTabFromHash = () => {
-      setActiveTab(window.location.hash === '#orders' ? 'orders' : 'profile')
-    }
+  const searchParams = useSearchParams()
+  const tabParam = searchParams.get('tab')
 
-    syncTabFromHash()
-    window.addEventListener('hashchange', syncTabFromHash)
-    return () => window.removeEventListener('hashchange', syncTabFromHash)
-  }, [])
+  useEffect(() => {
+    setActiveTab(tabParam ? tabFromHash(`#${tabParam}`) : tabFromHash(window.location.hash))
+  }, [tabParam])
 
   useEffect(() => {
     let cancelled = false
@@ -92,15 +137,12 @@ export default function AccountPage() {
       try {
         const userData = await getCurrentUser()
         if (cancelled) return
-
         setUser(userData)
         if (!userData) return
-        const { data: { user: authUser } } = await createClient().auth.getUser()
-        if (!cancelled) setVerifiedPhone(authUser?.phone ?? '')
 
         reset({
-          full_name: userData.full_name,
-          phone: userData.phone,
+          full_name: userData.full_name ?? '',
+          phone: userData.phone ?? '',
           address: userData.address ?? '',
           city: userData.city ?? '',
           pincode: userData.pincode ?? '',
@@ -124,49 +166,36 @@ export default function AccountPage() {
 
   function selectTab(tab: AccountTab) {
     setActiveTab(tab)
-    window.history.replaceState(null, '', tab === 'orders' ? '#orders' : '#profile')
+    window.history.replaceState(null, '', `/account?tab=${tab}`)
   }
 
   async function onSubmitProfile(data: ProfileFormValues) {
+    if (data.pincode && !/^\d{6}$/.test(data.pincode.trim())) {
+      toast.error('Enter a valid 6-digit pincode.')
+      return
+    }
     const result = await updateUserProfile(data)
-
-    if ('error' in result) {
+    if ('error' in result && result.error) {
       toast.error(result.error)
       return
     }
-
     const userData = await getCurrentUser()
     setUser(userData)
-    toast.success('Profile and delivery address saved.')
+    if (userData) {
+      reset({
+        full_name: userData.full_name ?? '',
+        phone: userData.phone ?? '',
+        address: userData.address ?? '',
+        city: userData.city ?? '',
+        pincode: userData.pincode ?? '',
+      })
+    }
+    toast.success('Saved.')
   }
 
-  async function handleLogout() {
-    setLoggingOut(true)
-    await logoutUser()
-  }
-
-  async function requestPhoneVerification() {
-    const phone = toE164Phone(phoneToVerify || user?.phone || '')
-    if (!phone) { toast.error('Enter a valid phone number with country code.'); return }
-    setPhoneBusy(true)
-    const { error } = await createClient().auth.updateUser({ phone })
-    setPhoneBusy(false)
-    if (error) { toast.error(error.message); return }
-    setPhoneToVerify(phone)
-    setPhonePending(true)
-    toast.success('Verification code sent by SMS.')
-  }
-
-  async function confirmPhoneVerification() {
-    if (!/^\d{6,8}$/.test(phoneCode.trim())) { toast.error('Enter the code from the SMS.'); return }
-    setPhoneBusy(true)
-    const { error } = await createClient().auth.verifyOtp({ phone: phoneToVerify, token: phoneCode.trim(), type: 'phone_change' })
-    setPhoneBusy(false)
-    if (error) { toast.error(error.message); return }
-    setVerifiedPhone(phoneToVerify)
-    setPhonePending(false)
-    setPhoneCode('')
-    toast.success('Phone verified. You can now sign in with an SMS code.')
+  function handleSignOut() {
+    setSigningOut(true)
+    void signOutEverywhere()
   }
 
   if (loading) {
@@ -187,274 +216,182 @@ export default function AccountPage() {
       <div className="royal-page royal-grain px-4 pb-20 pt-16 sm:pt-24">
         <div className="mx-auto max-w-lg text-center">
           <UserRound className="mx-auto mb-5 text-gold" size={40} aria-hidden="true" />
-          <h1 className="royal-title text-5xl sm:text-6xl">
-            Your spice cabinet, remembered.
-          </h1>
+          <h1 className="royal-title text-5xl sm:text-6xl">Your spice cabinet, remembered.</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65 sm:text-base">
-            Your profile, saved delivery address and order history are kept securely in your account.
+            Track your orders and keep your delivery address ready for next time.
           </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link
-              href="/login?next=/account"
-              className="royal-button"
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/register"
-              className="royal-button-secondary"
-            >
-              Create Account
-            </Link>
-          </div>
+          <Link href="/login?next=/account" className="royal-button mt-8">
+            Sign in or create account
+          </Link>
         </div>
       </div>
     )
   }
 
+  const missingDetails = !user.phone?.trim() || !user.address?.trim()
+  const firstName = user.full_name?.trim().split(/\s+/)[0] || 'there'
+
   return (
     <div className="royal-page royal-grain px-4 pb-20 pt-14 sm:px-6 sm:pt-24">
       <div className="mx-auto max-w-4xl">
-        <div className="mb-7 sm:mb-9">
-          <p className="royal-eyebrow mb-2">
-            Your QMS account
-          </p>
-          <h1 className="royal-title text-5xl sm:text-6xl">My account.</h1>
-          <p className="mt-2 text-sm text-white/65 sm:text-base">Welcome back, {user.full_name}.</p>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Account sections"
-          className="mb-6 grid grid-cols-2 gap-1 rounded-2xl border border-gold/15 bg-black/30 p-1 sm:mb-8"
-        >
+        <div className="mb-7 flex flex-col gap-4 sm:mb-9 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="royal-eyebrow mb-2">Your QMS account</p>
+            <h1 className="royal-title text-5xl sm:text-6xl">Hi, {firstName}.</h1>
+            <p className="mt-2 break-all text-sm text-white/65">{user.email}</p>
+          </div>
           <button
             type="button"
-            role="tab"
-            aria-selected={activeTab === 'profile'}
-            onClick={() => selectTab('profile')}
-            className={`flex min-h-12 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-6 ${
-              activeTab === 'profile'
-                ? 'bg-white/10 text-white'
-                : 'text-white/65 hover:text-white'
-            }`}
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="royal-button-secondary flex w-full gap-2 hover:border-red-400/35 hover:text-red-300 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
           >
-            <UserRound size={18} aria-hidden="true" />
-            <span className="sm:hidden">Profile</span>
-            <span className="hidden sm:inline">Profile &amp; Address</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'orders'}
-            onClick={() => selectTab('orders')}
-            className={`flex min-h-12 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-6 ${
-              activeTab === 'orders'
-                ? 'bg-white/10 text-white'
-                : 'text-white/65 hover:text-white'
-            }`}
-          >
-            <PackageCheck size={18} aria-hidden="true" />
-            <span className="sm:hidden">Orders</span>
-            <span className="hidden sm:inline">Order History</span>
+            <LogOut size={18} aria-hidden="true" />
+            {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
 
-        {activeTab === 'profile' ? (
-          <section
-            id="profile"
-            role="tabpanel"
-            className="royal-panel p-5 sm:p-8"
-          >
-            <div className="mb-7 flex items-start gap-3 border-b border-white/10 pb-6">
-              <MapPin className="mt-0.5 shrink-0 text-gold" size={21} aria-hidden="true" />
-              <div>
-                <h2 className="font-display text-3xl text-cream sm:text-4xl">
-                  Profile &amp; Saved Address
-                </h2>
-                <p className="mt-1 text-sm leading-6 text-white/65">
-                  These details automatically fill your next order.
-                </p>
-              </div>
-            </div>
+        {missingDetails && (
+          <div className="mb-6 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm leading-6 text-white/85">
+            Add your {!user.phone?.trim() ? 'mobile number' : ''}{!user.phone?.trim() && !user.address?.trim() ? ' and ' : ''}{!user.address?.trim() ? 'delivery address' : ''} so checkout is quicker.{' '}
+            <button type="button" className="font-semibold text-gold underline-offset-4 hover:underline" onClick={() => selectTab(!user.phone?.trim() ? 'details' : 'address')}>
+              Add now
+            </button>
+          </div>
+        )}
 
-            <form onSubmit={handleSubmit(onSubmitProfile)} className="space-y-5" noValidate>
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                <div>
-                  <label htmlFor="account_name" className="mb-2 block text-sm font-medium text-white">
-                    Full name
-                  </label>
-                  <input
-                    id="account_name"
-                    type="text"
-                    autoComplete="name"
-                    aria-invalid={errors.full_name ? 'true' : 'false'}
-                    {...register('full_name', { required: 'Name is required.' })}
-                    className="royal-field px-4 text-base"
-                  />
-                  {errors.full_name ? (
-                    <p role="alert" className="mt-2 text-sm text-red-300">{errors.full_name.message}</p>
-                  ) : null}
-                </div>
+        <div role="tablist" aria-label="Account sections" className="mb-6 grid grid-cols-3 gap-1 rounded-2xl border border-gold/15 bg-black/30 p-1 sm:mb-8">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={activeTab === id}
+              aria-controls={`panel-${id}`}
+              onClick={() => selectTab(id)}
+              className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:flex-row sm:gap-2 sm:text-sm ${
+                activeTab === id ? 'bg-white/10 text-white' : 'text-white/65 hover:text-white'
+              }`}
+            >
+              <Icon size={18} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
 
-                <div>
-                  <label htmlFor="account_phone" className="mb-2 block text-sm font-medium text-white">
-                    Phone number
-                  </label>
-                  <input
-                    id="account_phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    aria-invalid={errors.phone ? 'true' : 'false'}
-                    {...register('phone', { required: 'Phone number is required.' })}
-                    className="royal-field px-4 text-base"
-                  />
-                  {errors.phone ? (
-                    <p role="alert" className="mt-2 text-sm text-red-300">{errors.phone.message}</p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="account_email" className="mb-2 block text-sm font-medium text-white">
-                  Email address
-                </label>
-                <input
-                  id="account_email"
-                  type="email"
-                  value={user.email ?? ''}
-                  disabled
-                  placeholder="No email linked to this account"
-                  className="royal-field cursor-not-allowed px-4 text-base text-white/45"
-                />
-              </div>
-
-              <div className="rounded-xl border border-gold/20 bg-gold/5 p-4 sm:p-5">
-                <h3 className="font-display text-2xl text-cream">Phone code sign-in</h3>
-                {verifiedPhone ? <p className="mt-1 text-sm text-white/70">Verified sign-in number: <strong className="text-white">{verifiedPhone}</strong></p> : <p className="mt-1 text-sm leading-6 text-white/70">Verify a number here once to sign in with an SMS code next time. Your saved contact number alone does not enable phone sign-in.</p>}
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                  <input type="tel" inputMode="tel" aria-label="Phone number to verify" autoComplete="tel" value={phoneToVerify} onChange={(event) => setPhoneToVerify(event.target.value)} placeholder={user.phone || '+91 98765 43210'} className="royal-field min-w-0 flex-1 px-4 text-base" />
-                  <button type="button" disabled={phoneBusy} onClick={() => void requestPhoneVerification()} className="royal-button-secondary shrink-0 disabled:opacity-60">{phoneBusy ? 'Sending…' : verifiedPhone ? 'Change number' : 'Send SMS code'}</button>
-                </div>
-                {phonePending && <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input type="text" inputMode="numeric" autoComplete="one-time-code" aria-label="SMS verification code" value={phoneCode} onChange={(event) => setPhoneCode(event.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="6-digit code" className="royal-field min-w-0 flex-1 px-4 text-base" /><button type="button" disabled={phoneBusy} onClick={() => void confirmPhoneVerification()} className="royal-button shrink-0 disabled:opacity-60">Verify phone</button></div>}
-              </div>
-
-              <div>
-                <label htmlFor="account_address" className="mb-2 block text-sm font-medium text-white">
-                  Complete delivery address
-                </label>
-                <textarea
-                  id="account_address"
-                  rows={3}
-                  autoComplete="street-address"
-                  {...register('address')}
-                  className="royal-field px-4 py-3 text-base"
-                  placeholder="House, street and area"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                <div>
-                  <label htmlFor="account_city" className="mb-2 block text-sm font-medium text-white">City</label>
-                  <input
-                    id="account_city"
-                    type="text"
-                    autoComplete="address-level2"
-                    {...register('city')}
-                    className="royal-field px-4 text-base"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="account_pincode" className="mb-2 block text-sm font-medium text-white">Pincode</label>
-                  <input
-                    id="account_pincode"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    {...register('pincode')}
-                    className="royal-field px-4 text-base"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="royal-button disabled:cursor-wait disabled:opacity-60"
-                >
-                  {isSubmitting ? 'Saving…' : 'Save Details'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className="royal-button-secondary flex gap-2 hover:border-red-400/35 hover:text-red-300 disabled:cursor-wait disabled:opacity-60"
-                >
-                  <LogOut size={18} aria-hidden="true" />
-                  {loggingOut ? 'Signing out…' : 'Sign Out'}
-                </button>
-              </div>
-            </form>
-          </section>
-        ) : (
-          <section id="orders" role="tabpanel">
+        {activeTab === 'orders' && (
+          <section id="panel-orders" role="tabpanel" aria-labelledby="tab-orders">
             {orders.length === 0 ? (
               <div className="royal-panel p-8 text-center sm:p-12">
                 <PackageCheck className="mx-auto mb-4 text-gold" size={36} aria-hidden="true" />
                 <h2 className="royal-title text-4xl">No orders yet.</h2>
-                <p className="mt-2 text-sm text-white/65">Your confirmed website orders will appear here.</p>
-                <Link
-                  href="/shop"
-                  className="royal-button mt-7"
-                >
-                  Start Shopping
-                </Link>
+                <p className="mt-2 text-sm text-white/65">Orders you place while signed in appear here.</p>
+                <Link href="/shop" className="royal-button mt-7">Start shopping</Link>
               </div>
             ) : (
               <div className="space-y-4">
                 {orders.map((order) => (
                   <article key={order.id} className="royal-panel p-5 sm:p-6">
-                    <div className="grid grid-cols-2 gap-4 border-b border-white/10 pb-5 sm:grid-cols-4">
+                    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-xs uppercase tracking-wider text-white/65">Order ID</p>
-                        <p className="mt-1 font-mono text-sm text-white">{order.id.slice(0, 8).toUpperCase()}</p>
+                        <p className="font-mono text-sm text-gold">#{order.id.slice(0, 8).toUpperCase()}</p>
+                        <p className="mt-1 text-xs text-white/55">{formatDate(order.created_at)}</p>
                       </div>
-                      <div>
-                        <p className="text-xs uppercase tracking-wider text-white/65">Total</p>
-                        <p className="mt-1 font-semibold text-gold">{formatCurrency(Number(order.total_amount))}</p>
-                      </div>
-                      <div className="col-span-2 sm:col-span-1">
-                        <p className="text-xs uppercase tracking-wider text-white/65">Placed</p>
-                        <p className="mt-1 text-sm text-white/75">{formatDate(order.created_at)}</p>
-                      </div>
-                      <div className="col-span-2 flex items-start sm:col-span-1 sm:justify-end">
-                        <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${getStatusColor(order.status)}`}>
-                          {order.status.replace('_', ' ')}
-                        </span>
-                      </div>
+                      <p className="font-display text-2xl text-cream">{formatCurrency(Number(order.total_amount))}</p>
                     </div>
 
-                    <div className="pt-5">
-                      <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/65">Items</p>
-                      <div className="divide-y divide-white/10">
-                        {order.order_items?.map((item) => (
-                          <div key={item.id} className="flex gap-4 py-3 text-sm first:pt-0 last:pb-0">
-                            <span className="min-w-0 flex-1 text-white/75">
-                              {item.product_name} ({item.variant_weight_grams}g) × {item.quantity}
-                            </span>
-                            <span className="shrink-0 font-medium text-white">
-                              {formatCurrency(Number(item.subtotal))}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+                    <OrderTracker status={order.status} />
+
+                    <div className="mt-5 divide-y divide-white/10 border-t border-white/10">
+                      {order.order_items?.map((item) => (
+                        <div key={item.id} className="flex gap-4 py-3 text-sm">
+                          <span className="min-w-0 flex-1 text-white/75">
+                            {item.product_name} ({formatWeight(item.variant_weight_grams)}) × {item.quantity}
+                          </span>
+                          <span className="shrink-0 font-medium text-white">
+                            {formatCurrency(Number(item.subtotal ?? Number(item.unit_price) * item.quantity))}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   </article>
                 ))}
               </div>
             )}
+          </section>
+        )}
+
+        {activeTab !== 'orders' && (
+          <section
+            id={`panel-${activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${activeTab}`}
+            className="royal-panel p-5 sm:p-8"
+          >
+            <form onSubmit={handleSubmit(onSubmitProfile)} className="space-y-5" noValidate>
+              {activeTab === 'address' ? (
+                <>
+                  <div>
+                    <h2 className="font-display text-3xl text-cream">Saved address</h2>
+                    <p className="mt-1 text-sm text-white/65">We fill this in for you at checkout.</p>
+                  </div>
+                  <div>
+                    <label htmlFor="account_address" className="mb-2 block text-sm font-medium text-white">Complete delivery address</label>
+                    <textarea id="account_address" rows={3} autoComplete="street-address" {...register('address')} className="royal-field px-4 py-3 text-base" placeholder="House number, street, landmark and area" />
+                  </div>
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                    <div>
+                      <label htmlFor="account_city" className="mb-2 block text-sm font-medium text-white">City</label>
+                      <input id="account_city" type="text" autoComplete="address-level2" {...register('city')} className="royal-field px-4 text-base" />
+                    </div>
+                    <div>
+                      <label htmlFor="account_pincode" className="mb-2 block text-sm font-medium text-white">Pincode</label>
+                      <input id="account_pincode" type="text" inputMode="numeric" maxLength={6} autoComplete="postal-code" {...register('pincode')} className="royal-field px-4 text-base" />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <h2 className="font-display text-3xl text-cream">Account details</h2>
+                    <p className="mt-1 text-sm text-white/65">Used for order updates and delivery.</p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                    <div>
+                      <label htmlFor="account_name" className="mb-2 block text-sm font-medium text-white">Full name</label>
+                      <input id="account_name" type="text" autoComplete="name" aria-invalid={errors.full_name ? 'true' : 'false'} {...register('full_name', { required: 'Name is required.' })} className="royal-field px-4 text-base" />
+                      {errors.full_name && <p role="alert" className="mt-2 text-sm text-red-300">{errors.full_name.message}</p>}
+                    </div>
+                    <div>
+                      <label htmlFor="account_phone" className="mb-2 block text-sm font-medium text-white">Mobile / WhatsApp number</label>
+                      <input
+                        id="account_phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        aria-invalid={errors.phone ? 'true' : 'false'}
+                        {...register('phone', {
+                          required: 'Mobile number is required.',
+                          validate: (value) => value.replace(/\D/g, '').length >= 10 || 'Enter a valid mobile number.',
+                        })}
+                        className="royal-field px-4 text-base"
+                        placeholder="+91 98765 43210"
+                      />
+                      {errors.phone && <p role="alert" className="mt-2 text-sm text-red-300">{errors.phone.message}</p>}
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="account_email" className="mb-2 block text-sm font-medium text-white">Email address</label>
+                    <input id="account_email" type="email" value={user.email ?? ''} disabled className="royal-field cursor-not-allowed px-4 text-base text-white/45" />
+                    <p className="mt-2 text-xs text-white/50">You sign in with this email. Contact us if you need to change it.</p>
+                  </div>
+                </>
+              )}
+              <button type="submit" disabled={isSubmitting || !isDirty} className="royal-button disabled:cursor-not-allowed disabled:opacity-50">
+                {isSubmitting ? 'Saving…' : 'Save changes'}
+              </button>
+            </form>
           </section>
         )}
       </div>

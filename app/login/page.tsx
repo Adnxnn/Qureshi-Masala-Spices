@@ -1,163 +1,275 @@
 'use client'
 
-import { useState } from 'react'
+import { FormEvent, Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useForm } from 'react-hook-form'
-import { Eye, EyeOff, LogIn } from 'lucide-react'
-import { loginUser } from '@/lib/actions'
+import { useSearchParams } from 'next/navigation'
+import { ArrowLeft, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import AuthBackdrop from '@/components/site/AuthBackdrop'
+import { completeOtpSignIn, getCurrentUser, updateUserProfile } from '@/lib/actions'
+import { createClient } from '@/lib/supabaseClient'
 
-type LoginFormValues = {
-  email: string
-  password: string
+type Step = 'email' | 'code' | 'details'
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE_PATTERN = /^\+?[0-9\s-]{10,16}$/
+
+function safeNext(value: string | null) {
+  return value?.startsWith('/') && !value.startsWith('//') ? value : '/account'
 }
 
-function getSafeNextPath() {
-  const requestedPath = new URLSearchParams(window.location.search).get('next')
-  return requestedPath?.startsWith('/') && !requestedPath.startsWith('//')
-    ? requestedPath
-    : '/account'
-}
+function LoginFlow() {
+  const params = useSearchParams()
+  const destination = safeNext(params.get('next'))
+  const [supabase] = useState(() => createClient())
+  const [step, setStep] = useState<Step>('email')
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [resendAt, setResendAt] = useState(0)
+  const [remaining, setRemaining] = useState(0)
 
-export default function LoginPage() {
-  const router = useRouter()
-  const [showPassword, setShowPassword] = useState(false)
-  const [formError, setFormError] = useState('')
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginFormValues>()
+  useEffect(() => {
+    if (!resendAt) return
+    const tick = () => setRemaining(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)))
+    tick()
+    const interval = window.setInterval(tick, 1000)
+    return () => window.clearInterval(interval)
+  }, [resendAt])
 
-  async function onSubmit(data: LoginFormValues) {
-    setFormError('')
-    const result = await loginUser(data)
+  // Full reload so the header and cart pick up the signed-in user at once.
+  const finish = () => window.location.assign(destination)
 
-    if ('error' in result) {
-      setFormError(result.error)
+  async function sendCode(event?: FormEvent) {
+    event?.preventDefault()
+    if (busy || (step === 'code' && remaining > 0)) return
+    const address = email.trim().toLowerCase()
+    if (!EMAIL_PATTERN.test(address)) {
+      setError('Enter a valid email address.')
       return
     }
-
-    router.replace(getSafeNextPath())
-    router.refresh()
+    setError('')
+    setBusy(true)
+    try {
+      const { error: sendError } = await supabase.auth.signInWithOtp({
+        email: address,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: `${window.location.origin}/auth/confirmed?flow=otp`,
+        },
+      })
+      if (sendError) throw sendError
+      setEmail(address)
+      setCode('')
+      setStep('code')
+      setResendAt(Date.now() + 60000)
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : ''
+      setError(
+        /rate|seconds|too many/i.test(message)
+          ? 'Please wait a minute before asking for another code.'
+          : 'We could not send a code right now. Please try again.',
+      )
+    } finally {
+      setBusy(false)
+    }
   }
 
+  async function verifyCode(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    const token = code.trim()
+    if (!/^\d{6,8}$/.test(token)) {
+      setError('Enter the code from your email.')
+      return
+    }
+    setError('')
+    setBusy(true)
+    try {
+      const { error: verifyError } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
+      if (verifyError) {
+        setError('That code is incorrect or has expired. Check the latest email or request a new code.')
+        return
+      }
+      const result = await completeOtpSignIn()
+      if ('error' in result) {
+        await supabase.auth.signOut()
+        setError(result.error)
+        return
+      }
+      const profile = await getCurrentUser()
+      const fallbackName = email.split('@')[0]
+      const needsDetails = !profile?.phone?.trim() || !profile?.full_name?.trim() || profile.full_name === fallbackName
+      if (needsDetails) {
+        setName(profile?.full_name && profile.full_name !== fallbackName ? profile.full_name : '')
+        setPhone(profile?.phone ?? '')
+        setStep('details')
+        return
+      }
+      finish()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveDetails(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    if (name.trim().length < 2) {
+      setError('Enter your full name.')
+      return
+    }
+    if (!PHONE_PATTERN.test(phone.trim()) || phone.replace(/\D/g, '').length < 10) {
+      setError('Enter a valid mobile number.')
+      return
+    }
+    setError('')
+    setBusy(true)
+    try {
+      const result = await updateUserProfile({ full_name: name.trim(), phone: phone.trim() })
+      if ('error' in result && result.error) {
+        setError(result.error)
+        return
+      }
+      finish()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const heading = step === 'details' ? 'Almost there.' : 'Sign in or join.'
+  const subheading =
+    step === 'email'
+      ? 'Enter your email and we’ll send you a one-time code. New here? Your account is created automatically.'
+      : step === 'code'
+        ? 'Check your inbox for the code. It can take a minute to arrive.'
+        : 'Add your name and mobile number so we can deliver your orders.'
+
   return (
-    <div className="royal-auth-stage royal-grain px-4 pb-16 pt-14 sm:px-6 sm:pb-20 sm:pt-24">
+    <div className="royal-auth-stage royal-grain px-4 pb-16 pt-14 sm:px-6 sm:pt-24">
       <AuthBackdrop />
       <div className="relative z-10 mx-auto w-full max-w-md">
-        <div className="mb-7 text-center sm:mb-9">
-          <p className="royal-eyebrow mb-3">
-            Your QMS account
-          </p>
-          <h1 className="royal-title text-5xl sm:text-6xl">
-            Welcome back.
-          </h1>
-          <p className="mt-2 text-sm text-white/65 sm:text-base">
-            Sign in to view your profile, saved address and orders.
-          </p>
+        <div className="mb-8 text-center">
+          <p className="royal-eyebrow mb-3">Your QMS account</p>
+          <h1 className="royal-title text-5xl sm:text-6xl">{heading}</h1>
+          <p className="mt-3 text-sm leading-6 text-white/65">{subheading}</p>
         </div>
 
         <div className="royal-auth-card p-5 sm:p-8">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-            {formError ? (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-sm leading-6 text-red-300"
-              >
-                {formError}
-              </div>
-            ) : null}
+          <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Sign-in steps">
+            {(['email', 'code', 'details'] as const).map((value, index) => {
+              const reached = ['email', 'code', 'details'].indexOf(step) >= index
+              return (
+                <li key={value} aria-current={step === value ? 'step' : undefined} className={`h-1 rounded-full ${reached ? 'bg-gold' : 'bg-white/10'}`}>
+                  <span className="sr-only">{value === 'email' ? 'Email' : value === 'code' ? 'Code' : 'Your details'}</span>
+                </li>
+              )
+            })}
+          </ol>
 
-            <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-medium text-white">
-                Email address
-              </label>
-              <input
-                id="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                spellCheck={false}
-                aria-invalid={errors.email ? 'true' : 'false'}
-                aria-describedby={errors.email ? 'email-error' : undefined}
-                {...register('email', {
-                  required: 'Email is required.',
-                  pattern: {
-                    value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                    message: 'Enter a valid email address.',
-                  },
-                })}
-                className="royal-field px-4 text-base placeholder:text-white/65"
-                placeholder="name@example.com"
-              />
-              {errors.email ? (
-                <p id="email-error" role="alert" className="mt-2 text-sm text-red-300">
-                  {errors.email.message}
-                </p>
-              ) : null}
-            </div>
+          {error && (
+            <p role="alert" className="mb-5 rounded-xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-sm leading-6 text-red-300">
+              {error}
+            </p>
+          )}
 
-            <div>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <label htmlFor="password" className="block text-sm font-medium text-white">Password</label>
-                <Link href="/forgot-password" className="text-sm font-semibold text-gold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">Forgot password?</Link>
-              </div>
-              <div className="relative">
+          {step === 'email' && (
+            <form onSubmit={sendCode} className="space-y-5" noValidate>
+              <div>
+                <label htmlFor="login-email" className="mb-2 block text-sm font-medium text-white">Email address</label>
                 <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  aria-invalid={errors.password ? 'true' : 'false'}
-                  aria-describedby={errors.password ? 'password-error' : undefined}
-                  {...register('password', { required: 'Password is required.' })}
-                  className="royal-field px-4 pr-12 text-base placeholder:text-white/65"
-                  placeholder="Enter your password"
+                  id="login-email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className="royal-field px-4 text-base"
+                  placeholder="name@example.com"
+                  required
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-white/65 transition hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+              </div>
+              <button className="royal-button w-full disabled:opacity-60" type="submit" disabled={busy}>
+                <Mail size={18} aria-hidden="true" />
+                {busy ? 'Sending code…' : 'Email me a code'}
+              </button>
+            </form>
+          )}
+
+          {step === 'code' && (
+            <form onSubmit={verifyCode} className="space-y-5" noValidate>
+              <p className="text-sm leading-6 text-white/70">
+                Code sent to <strong className="break-all text-white">{email}</strong>
+              </p>
+              <div>
+                <label htmlFor="login-code" className="mb-2 block text-sm font-medium text-white">Verification code</label>
+                <input
+                  id="login-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
+                  className="royal-field px-4 text-center text-2xl tracking-[.3em]"
+                  placeholder="••••••••"
+                  required
+                />
+              </div>
+              <button className="royal-button w-full disabled:opacity-60" type="submit" disabled={busy}>
+                <ShieldCheck size={18} aria-hidden="true" />
+                {busy ? 'Checking…' : 'Verify & continue'}
+              </button>
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <button type="button" onClick={() => { setStep('email'); setError('') }} className="inline-flex items-center gap-1 text-white/70 underline-offset-4 hover:text-gold hover:underline">
+                  <ArrowLeft size={15} aria-hidden="true" /> Change email
+                </button>
+                <button type="button" onClick={() => void sendCode()} disabled={busy || remaining > 0} className="text-gold disabled:text-white/40">
+                  {remaining > 0 ? `Resend in ${remaining}s` : 'Resend code'}
                 </button>
               </div>
-              {errors.password ? (
-                <p id="password-error" role="alert" className="mt-2 text-sm text-red-300">
-                  {errors.password.message}
-                </p>
-              ) : null}
-            </div>
+              <p className="text-xs leading-5 text-white/50">Can’t find it? Check your spam folder. Opening the sign-in link in the email works too.</p>
+            </form>
+          )}
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="royal-button w-full disabled:cursor-wait disabled:opacity-60"
-            >
-              <LogIn size={18} />
-              {isSubmitting ? 'Signing in…' : 'Sign In'}
-            </button>
-          </form>
+          {step === 'details' && (
+            <form onSubmit={saveDetails} className="space-y-5" noValidate>
+              <div>
+                <label htmlFor="login-name" className="mb-2 block text-sm font-medium text-white">Full name</label>
+                <input id="login-name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} className="royal-field px-4 text-base" placeholder="Your full name" required />
+              </div>
+              <div>
+                <label htmlFor="login-phone" className="mb-2 block text-sm font-medium text-white">Mobile / WhatsApp number</label>
+                <input id="login-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className="royal-field px-4 text-base" placeholder="+91 98765 43210" required />
+              </div>
+              <button className="royal-button w-full disabled:opacity-60" type="submit" disabled={busy}>
+                <UserRound size={18} aria-hidden="true" />
+                {busy ? 'Saving…' : 'Save & continue'}
+              </button>
+            </form>
+          )}
 
-          <div className="mt-6 flex items-center gap-3 text-xs uppercase tracking-widest text-white/40"><span className="h-px flex-1 bg-white/10" />or<span className="h-px flex-1 bg-white/10" /></div>
-          <Link href="/login/otp" className="royal-button-secondary mt-6 w-full">Sign in with email or phone code</Link>
-
-          <div className="mt-7 border-t border-white/10 pt-6 text-center">
-            <p className="text-sm text-white/65">
-              New to QMS?{' '}
-              <Link
-                href="/register"
-                className="font-semibold text-gold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              >
-                Create an account
+          {step === 'email' && (
+            <div className="mt-7 border-t border-white/10 pt-6 text-center text-sm">
+              <Link href={`/login/password${destination !== '/account' ? `?next=${encodeURIComponent(destination)}` : ''}`} className="font-semibold text-gold underline-offset-4 hover:underline">
+                Sign in with a password instead
               </Link>
-            </p>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="royal-auth-stage min-h-[60vh]" />}>
+      <LoginFlow />
+    </Suspense>
   )
 }
