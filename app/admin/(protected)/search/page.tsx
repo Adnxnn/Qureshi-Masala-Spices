@@ -49,7 +49,7 @@ export default async function AdminSearchPage({ searchParams }: { searchParams: 
       <Group title="Customers" empty={!results.customers.length}>
         {results.customers.map((customer) => (
           <li key={customer.id}>
-            <Link href={`/admin/orders?q=${encodeURIComponent(customer.email || customer.phone || customer.full_name)}`} className="block px-4 py-3 text-sm hover:bg-white/5">
+            <Link href={`/admin/customers/${customer.id}`} className="block px-4 py-3 text-sm hover:bg-white/5">
               <span className="text-white/85">{customer.full_name}</span> <span className="text-white/40">· {customer.email} · {customer.phone}</span>
             </Link>
           </li>

@@ -33,7 +33,8 @@ export type ConfigGroup = {
   key: string
   label: string
   description: string
-  section: 'storefront' | 'business' | 'orders'
+  // 'customers' and 'inventory' groups are edited on their own admin pages.
+  section: 'storefront' | 'business' | 'orders' | 'customers' | 'inventory'
   fields: readonly ConfigField[]
   defaults: Record<string, unknown>
 }
@@ -335,7 +336,32 @@ export const CONFIG_GROUPS = [
       window_days: 7,
       policy: 'Tell us what went wrong and we will get back to you within 2 working days. Opened food products can only be returned if they arrived damaged or incorrect.',
     },
-  },  {
+  },
+  {
+    key: 'customer_segments',
+    label: 'Customer groups',
+    description: 'How customers are grouped as New, Regular or VIP, and when they count as inactive. Cancelled and unpaid orders don’t count.',
+    section: 'customers',
+    fields: [
+      { name: 'regular_min_orders', label: 'Regular: at least this many orders', type: 'number', min: 2, max: 100, step: 1 },
+      { name: 'vip_min_orders', label: 'VIP: at least this many orders', type: 'number', min: 2, max: 500, step: 1 },
+      { name: 'vip_min_spend', label: 'VIP: or at least this much spent (₹)', type: 'number', min: 0, max: 10000000, step: 1, help: 'Set 0 to use the order count only.' },
+      { name: 'inactive_days', label: 'Inactive after this many days without an order', type: 'number', min: 7, max: 730, step: 1 },
+    ],
+    defaults: { regular_min_orders: 2, vip_min_orders: 5, vip_min_spend: 5000, inactive_days: 90 },
+  },
+  {
+    key: 'inventory',
+    label: 'Stock alerts',
+    description: 'When a pack counts as low on stock. You can set a different level for any product on the Inventory page.',
+    section: 'inventory',
+    fields: [
+      { name: 'low_stock_default', label: 'Low stock at or below', type: 'number', min: 0, max: 100000, step: 1 },
+      { name: 'email_alerts', label: 'Email me when an order takes a pack to low stock', type: 'boolean', help: 'Sent to the contact email in Site Settings.' },
+    ],
+    defaults: { low_stock_default: 10, email_alerts: true },
+  },
+  {
     key: 'features',
     label: 'Feature switches',
     description: 'Turn site-wide features on or off. Homepage sections are managed in “Homepage sections”.',
@@ -396,6 +422,8 @@ export type ConfigValues = {
   popup: { enabled: boolean; title: string; text: string; image: string; button_label: string; button_link: string; pages: 'home' | 'all'; delay_seconds: number; frequency_days: number; starts_at: string; ends_at: string }
   header: { logo_url: string; menu: LinkItem[] }
   footer: { signoff_title: string; signoff_highlight: string; signoff_sub: string; intro: string; links: Array<LinkItem & { column: string }>; copyright: string }
+  customer_segments: { regular_min_orders: number; vip_min_orders: number; vip_min_spend: number; inactive_days: number }
+  inventory: { low_stock_default: number; email_alerts: boolean }
   features: { show_recipes: boolean; show_favorites: boolean }
   business: { minimum_order_amount: number; payment_window_minutes: number; whatsapp_number: string; contact_email: string; instagram_url: string }
 }

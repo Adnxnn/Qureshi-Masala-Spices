@@ -6,6 +6,8 @@ import { adminGetPendingPageApprovals } from '@/lib/page-actions'
 import { requireAdminContext } from '@/lib/admin-auth'
 import { can } from '@/lib/permissions'
 import { formatOrderNumber } from '@/lib/order-number'
+import { getConfigGroup, type ConfigGroup } from '@/lib/config-registry'
+import { adminGetLowStock } from '@/lib/inventory-actions'
 import type { OrderStatus } from '@/types'
 
 export const dynamic = 'force-dynamic'
@@ -31,13 +33,21 @@ export default async function AdminDashboard() {
     adminGetPendingApprovals(),
   ])
   const pageApprovals = await adminGetPendingPageApprovals()
-  const configHref = (key: string) => (['features', 'business'].includes(key) ? '/admin/site-settings' : '/admin/storefront')
+  const SECTION_PAGES: Record<ConfigGroup['section'], string> = {
+    storefront: '/admin/storefront',
+    business: '/admin/site-settings',
+    orders: '/admin/order-settings',
+    customers: '/admin/customers',
+    inventory: '/admin/inventory',
+  }
+  const configHref = (key: string) => SECTION_PAGES[getConfigGroup(key)?.section ?? 'storefront']
 
   const totalRevenue = orders
     .filter((order) => order.status !== 'cancelled')
     .reduce((sum, order) => sum + Number(order.total_amount), 0)
   const pending = orders.filter((order) => order.status === 'pending').length
-  const lowStock = products.filter((product) => product.stock_qty < 10).length
+  const lowStockLines = can(actor.role, 'products') ? await adminGetLowStock() : []
+  const lowStock = lowStockLines.length
   const recentOrders = orders.slice(0, 10)
 
   const stats = [
@@ -89,6 +99,23 @@ export default async function AdminDashboard() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {lowStockLines.length > 0 && (
+        <section className="mb-6 rounded-[2px] border border-amber-500/30 bg-amber-500/10 p-4">
+          <h2 className="mb-2 text-sm font-semibold text-amber-300">Low on stock</h2>
+          <ul className="space-y-1 text-sm text-white/80">
+            {lowStockLines.slice(0, 6).map((line) => (
+              <li key={line.key}>
+                {line.productName}{line.packLabel ? ` · ${line.packLabel}` : ''}
+                <span className="text-white/45"> · {line.stock} left</span>
+              </li>
+            ))}
+          </ul>
+          <Link href="/admin/inventory?filter=low" className="mt-2 inline-block text-xs font-semibold text-amber-300 underline-offset-4 hover:underline">
+            {lowStockLines.length > 6 ? `See all ${lowStockLines.length} in Inventory` : 'Open Inventory'}
+          </Link>
         </section>
       )}
 

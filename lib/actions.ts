@@ -7,6 +7,7 @@ import { calculateOrderTotal } from './utils'
 import { getSiteConfig } from './site-config-server'
 import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
 import { sendOrderEmails, sendOrderStatusEmail } from './order-emails'
+import { sendLowStockAlerts } from './inventory-alerts'
 import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
@@ -590,6 +591,11 @@ export async function placeOrder(
     }
     adminSupabase = createAdminSupabaseClient()
 
+    const { data: customerFlags } = await (adminSupabase as any).from('customer_admin').select('is_blocked').eq('user_id', user.id).maybeSingle()
+    if (customerFlags?.is_blocked) {
+      return { success: false, error: 'We can’t take orders from this account right now. Please contact us for help.' }
+    }
+
     if (!Array.isArray(formData.items) || formData.items.length === 0) {
       return { success: false, error: 'Add some spices to your bag before ordering.' }
     }
@@ -729,6 +735,9 @@ export async function placeOrder(
       .from('orders')
       .update({ subtotal_amount: pricing.subtotal, discount_amount: pricing.discount, applied_promotions: pricing.applied })
       .eq('id', order.id)
+
+    // Stock is now held for this order: tell the owner if a pack just went low.
+    await sendLowStockAlerts(products, rpcItems).catch(error => console.error('[placeOrder] low-stock alert failed:', error))
 
     if (prepaid) {
       const expiresAt = new Date(Date.now() + business.payment_window_minutes * 60 * 1000)

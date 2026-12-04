@@ -22,6 +22,8 @@ type AdminIconName =
   | 'returns'
   | 'reports'
   | 'ordersettings'
+  | 'customers'
+  | 'inventory'
 
 type AdminNavItem = {
   href: string
@@ -36,7 +38,9 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: '/admin/returns', label: 'Returns', icon: 'returns', permission: 'orders' },
   { href: '/admin/reports', label: 'Reports', icon: 'reports', permission: 'orders' },
   { href: '/admin/order-settings', label: 'Order Settings', icon: 'ordersettings', permission: 'site_config' },
+  { href: '/admin/customers', label: 'Customers', icon: 'customers', permission: 'customers' },
   { href: '/admin/products', label: 'Products', icon: 'products', permission: 'products' },
+  { href: '/admin/inventory', label: 'Inventory', icon: 'inventory', permission: 'products' },
   { href: '/admin/categories', label: 'Categories', icon: 'categories', permission: 'products' },
   { href: '/admin/recipes', label: 'Recipes', icon: 'recipes', permission: 'recipes' },
   { href: '/admin/promotions', label: 'Offers', icon: 'promos', permission: 'promos' },

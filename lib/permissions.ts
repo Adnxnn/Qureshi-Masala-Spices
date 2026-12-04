@@ -7,6 +7,7 @@ export type AdminRole = (typeof ADMIN_ROLES)[number]
 export const PERMISSIONS = [
   'dashboard',
   'orders',          // view and update orders
+  'customers',       // customer list, notes, tags, blocking
   'payments',        // refunds and payment re-checks
   'products',
   'recipes',
@@ -25,14 +26,14 @@ const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   owner: PERMISSIONS,
   manager: PERMISSIONS.filter((permission) => permission !== 'team'),
   editor: ['dashboard', 'products', 'recipes', 'homepage', 'site_config', 'search'],
-  orders: ['dashboard', 'orders', 'search'],
+  orders: ['dashboard', 'orders', 'customers', 'search'],
 }
 
 export const ROLE_LABELS: Record<AdminRole, { label: string; description: string }> = {
   owner: { label: 'Owner', description: 'Full access, including the team.' },
   manager: { label: 'Manager', description: 'Everything except managing the team.' },
   editor: { label: 'Editor', description: 'Products, recipes and homepage. Drafts need approval to publish.' },
-  orders: { label: 'Orders staff', description: 'View and update orders only.' },
+  orders: { label: 'Orders staff', description: 'View and update orders and customers.' },
 }
 
 export function normaliseRole(role: string | null | undefined): AdminRole {

@@ -124,6 +124,8 @@ const ADMIN_PAGES: Array<{ label: string; href: string; keywords: string; permis
   { label: 'Dashboard', href: '/admin', keywords: 'home overview stats', permission: 'dashboard' },
   { label: 'Orders', href: '/admin/orders', keywords: 'orders status refund payment', permission: 'orders' },
   { label: 'Products', href: '/admin/products', keywords: 'products stock price variants', permission: 'products' },
+  { label: 'Inventory', href: '/admin/inventory', keywords: 'inventory stock low reorder cost value history adjust', permission: 'products' },
+  { label: 'Customers', href: '/admin/customers', keywords: 'customers vip regular segments block notes tags export', permission: 'customers' },
   { label: 'Recipes', href: '/admin/recipes', keywords: 'recipes cooking', permission: 'recipes' },
   { label: 'Offers', href: '/admin/promotions', keywords: 'offers promo coupon discount code bogo bundle campaign automatic', permission: 'promos' },
   { label: 'Categories', href: '/admin/categories', keywords: 'categories subcategories shop filters', permission: 'products' },
@@ -170,7 +172,7 @@ export async function adminSearch(term: string): Promise<SearchResults> {
     can(actor.role, 'products')
       ? db.from('products').select('id, name, stock_qty, is_active').ilike('name', like).limit(8)
       : { data: [] },
-    can(actor.role, 'orders')
+    can(actor.role, 'customers')
       ? db.from('users').select('id, full_name, email, phone')
           .or(`full_name.ilike.${like},email.ilike.${like},phone.ilike.${like}`).limit(8)
       : { data: [] },

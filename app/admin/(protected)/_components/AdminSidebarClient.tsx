@@ -22,6 +22,8 @@ import {
   Undo2,
   BarChart3,
   ClipboardList,
+  Contact,
+  Boxes,
   ExternalLink,
   Menu,
   X,
@@ -45,6 +47,8 @@ type AdminIconName =
   | 'returns'
   | 'reports'
   | 'ordersettings'
+  | 'customers'
+  | 'inventory'
 
 interface AdminSidebarClientProps {
   navItems: {
@@ -75,6 +79,8 @@ const iconMap = {
   returns: Undo2,
   reports: BarChart3,
   ordersettings: ClipboardList,
+  customers: Contact,
+  inventory: Boxes,
 }
 
 export default function AdminSidebarClient({
