@@ -8,6 +8,12 @@ import SpiceFinder from '@/components/site/SpiceFinder'
 import HomeStoryFilm from '@/components/site/HomeStoryFilm'
 import SpiceToSupper, { type SupperPair } from '@/components/site/SpiceToSupper'
 import styles from '@/components/site/Storefront.module.css'
+import DealOfTheDay from '@/components/site/DealOfTheDay'
+import HomeProcess from '@/components/site/HomeProcess'
+import HomeReviews from '@/components/site/HomeReviews'
+import { getActiveDeal, getStoreSettings } from '@/lib/store-settings'
+import { getPublishedReviews } from '@/lib/reviews'
+import { isBestSeller } from '@/lib/product-utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,8 +25,13 @@ const categories = [
 ]
 
 export default async function HomePage() {
-  const [products, recipes] = await Promise.all([getProducts(), getPublicRecipes().catch(() => [])])
-  const selection = products.filter(product => product.is_active && product.stock_qty > 0 && product.variants.length > 0).slice(0, 4)
+  const [products, recipes, settings, reviews] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings(), getPublishedReviews()])
+  const available = products.filter(product => product.is_active && product.stock_qty > 0 && product.variants.length > 0)
+  const bestsellers = available.filter(isBestSeller)
+  const selection = (bestsellers.length > 0 ? bestsellers : available).slice(0, 4)
+  const deal = getActiveDeal(settings)
+  const dealProduct = deal ? available.find(product => product.id === deal.productId) : undefined
+  const prepaid = settings.online_payments_enabled
   const recipeSelection = [...recipes].sort((a, b) => Number(b.is_featured) - Number(a.is_featured)).slice(0, 3)
   const sortedRecipes = [...recipes].sort((a, b) => Number(b.is_featured) - Number(a.is_featured))
   const supperPairs: SupperPair[] = products.filter(product => product.is_active && product.image_url).flatMap(product => {
@@ -49,8 +60,10 @@ export default async function HomePage() {
     <div className={styles.serviceBar} aria-label="The QMS experience">
       <div><span className={styles.serviceNumber}>01</span><Package size={19} /><span>Pick the pack that suits your kitchen</span></div>
       <div><span className={styles.serviceNumber}>02</span><Utensils size={19} /><span>Find a recipe for your next meal</span></div>
-      <div><span className={styles.serviceNumber}>03</span><MessageCircle size={19} /><span>Confirm personally on WhatsApp</span></div>
+      <div><span className={styles.serviceNumber}>03</span><MessageCircle size={19} /><span>{prepaid ? 'Pay securely online' : 'Confirm personally on WhatsApp'}</span></div>
     </div>
+
+    {deal && dealProduct && <DealOfTheDay product={dealProduct} deal={deal} />}
 
     <SpiceFinder />
     <section id="collection" className={styles.section}>
@@ -62,17 +75,21 @@ export default async function HomePage() {
 
     {selection.length > 0 && <section className={styles.selectionSection}>
       <div className={styles.container}>
-        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Meet your next kitchen staple</p><h2>Ready for <em>your table.</em></h2></div><Link href="/shop" className={styles.textLink}>Shop the full collection <ArrowUpRight size={18} /></Link></div>
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{bestsellers.length > 0 ? 'Bestsellers' : 'Meet your next kitchen staple'}</p><h2>{bestsellers.length > 0 ? <>Tried once,<br /><em>reordered forever.</em></> : <>Ready for <em>your table.</em></>}</h2></div><Link href="/shop" className={styles.textLink}>Shop the full collection <ArrowUpRight size={18} /></Link></div>
         <ProductGrid products={selection} />
       </div>
     </section>}
 
     <SpiceToSupper pairs={supperPairs} />
 
+    <HomeProcess steps={settings.process_steps} />
+
     <section className={styles.storySection}>
       <div className={styles.storyVisual}><HomeStoryFilm /><span>Food connects us.</span><Link href="/our-story" className={styles.storyFilmLink}>Watch our story <ArrowUpRight size={16} /></Link></div>
       <div className={styles.storyCopy}><p className={styles.eyebrow}>More than a meal</p><h2>Some stories<br />are told<br /><em>through flavour.</em></h2><p>A familiar aroma. A recipe passed around the family. One more serving shared across the table. These are the moments that inspire QMS.</p><p>We believe the right blend is the beginning of a meal worth remembering.</p><Link href="/our-story" className={styles.outlineButton}>Meet QMS <ArrowUpRight size={18} /></Link></div>
     </section>
+
+    <HomeReviews reviews={reviews} />
 
     {recipeSelection.length > 0 && <section className={styles.recipeSection} aria-labelledby="home-recipes-title"><div className={styles.container}>
       <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>From spice to supper</p><h2 id="home-recipes-title">The next thing<br /><em>worth making.</em></h2></div><Link href="/recipes" className={styles.textLink}>See every recipe <ArrowUpRight size={18} /></Link></div>
@@ -86,7 +103,7 @@ export default async function HomePage() {
           <Link href="/our-heritage" className={styles.editorialCard}><span className={styles.editorialTop}><Leaf size={23} aria-hidden="true" /><span>01 / Our heritage</span></span><h2>Recipes worth<br /><em>passing on.</em></h2><p>Meet the traditions and moments that inspire every blend.</p><span className={styles.textLink}>Explore our heritage <ArrowUpRight size={18} /></span></Link>
           <Link href="/stock-our-products" className={styles.editorialCard}><span className={styles.editorialTop}><Package size={23} aria-hidden="true" /><span>02 / For retailers</span></span><h2>Good flavour<br /><em>belongs everywhere.</em></h2><p>Bring QMS to your shelves.</p><span className={styles.textLink}>Stock our products <ArrowUpRight size={18} /></span></Link>
         </div>
-        <div className={styles.howToOrder}><div><p className={styles.eyebrow}>Simple, personal ordering</p><h2>Your kitchen.<br /><em>Our next destination.</em></h2><Link href="/shop" className={styles.orderCta}>Find your flavour <ArrowRight size={18} /></Link></div><ol><li><span>01</span><div><h3>Find your flavour</h3><p>Choose your spices, pack sizes and quantities.</p></div></li><li><span>02</span><div><h3>Share your details</h3><p>Review your cart and enter your delivery address.</p></div></li><li><span>03</span><div><h3>Connect on WhatsApp</h3><p>Submit your order and confirm delivery and payment with our team. No payment is collected on this website.</p></div></li></ol></div>
+        <div className={styles.howToOrder}><div><p className={styles.eyebrow}>Simple, personal ordering</p><h2>Your kitchen.<br /><em>Our next destination.</em></h2><Link href="/shop" className={styles.orderCta}>Find your flavour <ArrowRight size={18} /></Link></div><ol><li><span>01</span><div><h3>Find your flavour</h3><p>Choose your spices, pack sizes and quantities.</p></div></li><li><span>02</span><div><h3>Share your details</h3><p>Review your cart and enter your delivery address.</p></div></li><li><span>03</span><div>{prepaid ? <><h3>Pay securely</h3><p>Pay online with UPI, card or netbanking. We confirm and pack your order straight away.</p></> : <><h3>Connect on WhatsApp</h3><p>Submit your order and confirm delivery and payment with our team. No payment is collected on this website.</p></>}</div></li></ol></div>
       </div>
     </section>
   </div>

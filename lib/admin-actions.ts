@@ -14,6 +14,7 @@ import type {
   Product,
   Recipe,
   PromoCode,
+  Review,
   StoreSettings,
 } from '@/types'
 
@@ -233,6 +234,103 @@ export async function adminGetStoreSettings(): Promise<StoreSettings & { cashfre
   await requireAdmin()
   const config = getCashfreeConfig()
   return { ...(await getStoreSettings()), cashfree: { configured: Boolean(config), mode: config?.mode ?? null } }
+}
+
+// ============================================
+// HOMEPAGE — DEAL, BESTSELLERS, PROCESS, REVIEWS
+// ============================================
+
+export async function adminSaveDeal(deal: {
+  productId: string | null
+  discountPercent: number | null
+  endsAt: string | null
+  title: string | null
+}) {
+  const supabase = await requireAdmin()
+  let payload: Record<string, unknown>
+
+  if (!deal.productId) {
+    payload = { deal_product_id: null, deal_discount_percent: null, deal_ends_at: null, deal_title: null }
+  } else {
+    const percent = Math.round(Number(deal.discountPercent))
+    if (!(percent >= 1 && percent <= 90)) throw new Error('Discount must be between 1% and 90%.')
+    const endsAt = deal.endsAt ? new Date(deal.endsAt) : null
+    if (!endsAt || Number.isNaN(endsAt.getTime()) || endsAt.getTime() <= Date.now()) {
+      throw new Error('Choose an end time in the future.')
+    }
+    payload = {
+      deal_product_id: deal.productId,
+      deal_discount_percent: percent,
+      deal_ends_at: endsAt.toISOString(),
+      deal_title: deal.title?.trim().slice(0, 80) || null,
+    }
+  }
+
+  const { error } = await (supabase as any).from('store_settings').update(payload).eq('id', 1)
+  if (error) throw new Error(`Unable to save the deal: ${error.message}`)
+  revalidatePath('/', 'layout')
+}
+
+export async function adminSaveProcessSteps(steps: Array<{ title: string; text: string }>) {
+  const supabase = await requireAdmin()
+  const cleaned = steps
+    .map((step) => ({ title: String(step.title ?? '').trim().slice(0, 40), text: String(step.text ?? '').trim().slice(0, 240) }))
+    .filter((step) => step.title)
+    .slice(0, 8)
+  const { error } = await (supabase as any).from('store_settings').update({ process_steps: cleaned }).eq('id', 1)
+  if (error) throw new Error(`Unable to save the steps: ${error.message}`)
+  revalidatePath('/')
+}
+
+export async function adminSetBestseller(productId: string, isBestseller: boolean) {
+  const supabase = await requireAdmin()
+  const { error } = await (supabase as any)
+    .from('products')
+    .update({ is_bestseller: Boolean(isBestseller) })
+    .eq('id', productId)
+  if (error) throw new Error(`Unable to update the product: ${error.message}`)
+  revalidatePath('/')
+  revalidatePath('/shop')
+}
+
+export async function adminGetReviews(): Promise<Review[]> {
+  const supabase = await requireAdmin()
+  const { data, error } = await (supabase as any)
+    .from('reviews')
+    .select('*')
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: false })
+  if (error) throw new Error(`Unable to load reviews: ${error.message}`)
+  return (data ?? []) as Review[]
+}
+
+export async function adminSaveReview(review: Partial<Review>): Promise<Review> {
+  const supabase = await requireAdmin()
+  const payload = {
+    customer_name: String(review.customer_name ?? '').trim().slice(0, 80),
+    location: String(review.location ?? '').trim().slice(0, 80) || null,
+    review_text: String(review.review_text ?? '').trim().slice(0, 600),
+    rating: Math.min(5, Math.max(1, Math.round(Number(review.rating) || 5))),
+    is_published: review.is_published !== false,
+    sort_order: Math.round(Number(review.sort_order) || 0),
+  }
+  if (!payload.customer_name) throw new Error('Add the customer name.')
+  if (payload.review_text.length < 5) throw new Error('The review is too short.')
+
+  const query = review.id
+    ? (supabase as any).from('reviews').update(payload).eq('id', review.id)
+    : (supabase as any).from('reviews').insert(payload)
+  const { data, error } = await query.select().single()
+  if (error) throw new Error(`Unable to save the review: ${error.message}`)
+  revalidatePath('/')
+  return data as Review
+}
+
+export async function adminDeleteReview(id: string) {
+  const supabase = await requireAdmin()
+  const { error } = await (supabase as any).from('reviews').delete().eq('id', id)
+  if (error) throw new Error(`Unable to delete the review: ${error.message}`)
+  revalidatePath('/')
 }
 
 // ============================================

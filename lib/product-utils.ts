@@ -111,7 +111,7 @@ export function getCookingStyles(product: Product): CookingStyle[] {
 }
 
 export function isBestSeller(product: Product): boolean {
-  return BEST_SELLER_IDS.has(product.id) || product.badge?.toLowerCase().includes('best') === true
+  return product.is_bestseller === true || BEST_SELLER_IDS.has(product.id) || product.badge?.toLowerCase().includes('best') === true
 }
 
 export function getProteins(product: Product): ProteinFilter[] {

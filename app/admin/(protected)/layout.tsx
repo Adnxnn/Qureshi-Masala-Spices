@@ -8,6 +8,7 @@ type AdminIconName =
   | 'recipes'
   | 'orders'
   | 'promos'
+  | 'homepage'
   | 'settings'
 
 type AdminNavItem = {
@@ -66,6 +67,11 @@ export default async function AdminLayout({
       href: '/admin/promo-codes',
       label: 'Promo Codes',
       icon: 'promos',
+    },
+    {
+      href: '/admin/homepage',
+      label: 'Homepage',
+      icon: 'homepage',
     },
     {
       href: '/admin/settings',

@@ -18,6 +18,7 @@ export type Product = {
   badge?: string | null              // e.g. "Bestseller", "New"
   image_url: string
   is_active: boolean
+  is_bestseller?: boolean
   created_at: string
 }
 
@@ -39,6 +40,32 @@ export type StoreSettings = {
   closed_message: string | null
   enabled_weights: number[]
   online_payments_enabled: boolean
+  deal_product_id: string | null
+  deal_discount_percent: number | null
+  deal_ends_at: string | null
+  deal_title: string | null
+  process_steps: ProcessStep[]
+}
+
+export type ProcessStep = { title: string; text: string }
+
+export type Review = {
+  id: string
+  customer_name: string
+  location: string | null
+  review_text: string
+  rating: number
+  is_published: boolean
+  sort_order: number
+  created_at: string
+}
+
+// Active deal of the day, as shown on the storefront.
+export type ActiveDeal = {
+  productId: string
+  discountPercent: number
+  endsAt: string
+  title: string | null
 }
 
 export type PaymentStatus =

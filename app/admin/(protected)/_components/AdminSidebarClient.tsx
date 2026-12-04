@@ -10,6 +10,7 @@ import {
   Tag,
   ChefHat,
   Settings,
+  Sparkles,
   ExternalLink,
   Menu,
   X,
@@ -21,6 +22,7 @@ type AdminIconName =
   | 'recipes'
   | 'orders'
   | 'promos'
+  | 'homepage'
   | 'settings'
 
 interface AdminSidebarClientProps {
@@ -37,6 +39,7 @@ const iconMap = {
   recipes: ChefHat,
   orders: ShoppingBag,
   promos: Tag,
+  homepage: Sparkles,
   settings: Settings,
 }
 

@@ -6,7 +6,7 @@ import { createServerSupabaseClient } from './supabaseServer'
 import { calculateOrderTotal, MINIMUM_ORDER_AMOUNT } from './utils'
 import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
 import { sendOrderEmails } from './order-emails'
-import { applyEnabledWeights, getStoreSettings } from './store-settings'
+import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
 import { PAYMENT_WINDOW_MINUTES, syncOrderPayment } from './payments'
@@ -161,8 +161,7 @@ export async function getProducts(): Promise<Product[]> {
     .eq('is_active', true)
     .order('name')
   if (error) throw error
-  const { enabled_weights } = await getStoreSettings()
-  return applyEnabledWeights(data as Product[], enabled_weights)
+  return applyStorefrontRules(data as Product[], await getStoreSettings())
 }
 
 export async function getProductBySlug(slug: string) {
@@ -173,8 +172,7 @@ export async function getProductBySlug(slug: string) {
     .eq('slug', slug)
     .single()
   if (error) throw error
-  const { enabled_weights } = await getStoreSettings()
-  return applyEnabledWeights([data as Product], enabled_weights)[0] ?? null
+  return applyStorefrontRules([data as Product], await getStoreSettings())[0] ?? null
 }
 
 // Admin functions (the rest live in lib/admin-actions.ts, which enforces admin access)
@@ -624,7 +622,8 @@ export async function placeOrder(
     if (productsError || !products || products.length !== productIds.length) {
       return { success: false, error: 'A product in your bag is no longer available. Please refresh your bag.' }
     }
-    const byId = new Map(products.map(product => [product.id, product]))
+    // Deal-of-the-day prices are applied here too, so checkout charges the shown price.
+  const byId = new Map(applyDeal(products, getActiveDeal(storeSettings)).map(product => [product.id, product]))
     const quantities = new Map<string, number>()
     const rpcItems = [] as Array<{ product_id: string; product_name: string; variant_weight_grams: number; quantity: number; unit_price: number }>
     const verifiedItems: CartItem[] = []
@@ -886,18 +885,18 @@ export async function getPublicRecipes() {
     .eq('is_published', true)
     .order('created_at', { ascending: false })
   if (error) throw error
-  const { enabled_weights } = await getStoreSettings()
-  return (data ?? []).map((recipe: any) => filterRecipeProductWeights(recipe, enabled_weights))
+  const settings = await getStoreSettings()
+  return (data ?? []).map((recipe: any) => filterRecipeProductWeights(recipe, settings))
 }
 
-function filterRecipeProductWeights<T extends { recipe_products?: any[] }>(recipe: T, enabledWeights: number[]): T {
+function filterRecipeProductWeights<T extends { recipe_products?: any[] }>(recipe: T, settings: Awaited<ReturnType<typeof getStoreSettings>>): T {
   if (!Array.isArray(recipe.recipe_products)) return recipe
   return {
     ...recipe,
     recipe_products: recipe.recipe_products
       .map((item: any) => {
         if (!item.products) return item
-        const [product] = applyEnabledWeights([item.products], enabledWeights)
+        const [product] = applyStorefrontRules([item.products], settings)
         return product ? { ...item, products: product } : null
       })
       .filter(Boolean),
@@ -913,8 +912,7 @@ export async function getRecipeBySlug(slug: string) {
     .eq('is_published', true)
     .single()
   if (error) throw error
-  const { enabled_weights } = await getStoreSettings()
-  return filterRecipeProductWeights(data as any, enabled_weights)
+  return filterRecipeProductWeights(data as any, await getStoreSettings())
 }
 
 export async function getRelatedRecipes(currentRecipeSlug: string) {
