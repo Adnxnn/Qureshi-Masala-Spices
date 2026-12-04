@@ -526,8 +526,17 @@ export async function updateUserProfile(formData: {
       return { success: false, error: 'Please sign in again to update your profile.' }
     }
 
+    // Only copy the fields a customer may edit. Never pass the raw payload
+    // through, or a crafted request could set is_admin.
+    const editable = ['full_name', 'phone', 'address', 'city', 'pincode'] as const
+    const updates: Partial<Record<(typeof editable)[number], string>> = {}
+    for (const key of editable) {
+      const value = (formData as Record<string, unknown>)[key]
+      if (typeof value === 'string') updates[key] = value.trim().slice(0, 300)
+    }
+
     const supabase = createServerSupabaseClient()
-    const { error } = await supabase.from('users').update(formData).eq('id', user.id)
+    const { error } = await supabase.from('users').update(updates).eq('id', user.id)
     if (error) {
       console.warn('Error updating user profile:', error)
       return { success: false, error: 'We could not save your details. Please try again.' }
