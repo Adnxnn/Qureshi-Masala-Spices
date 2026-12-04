@@ -18,6 +18,7 @@ import {
   LayoutTemplate,
   FileText,
   Images,
+  FolderTree,
   ExternalLink,
   Menu,
   X,
@@ -37,6 +38,7 @@ type AdminIconName =
   | 'storefront'
   | 'pages'
   | 'media'
+  | 'categories'
 
 interface AdminSidebarClientProps {
   navItems: {
@@ -63,6 +65,7 @@ const iconMap = {
   storefront: LayoutTemplate,
   pages: FileText,
   media: Images,
+  categories: FolderTree,
 }
 
 export default function AdminSidebarClient({

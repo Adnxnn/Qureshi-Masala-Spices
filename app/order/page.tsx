@@ -13,6 +13,7 @@ import { getCheckoutOptions, getCurrentUser, placeOrder, updateUserProfile, vali
 import { openCashfreeCheckout } from "@/lib/cashfree-client";
 import { calculateOrderTotal } from "@/lib/utils";
 import { useSiteConfig } from "@/lib/site-config-client";
+import { quantityInCart, variantStock } from "@/lib/stock";
 import type { CartItem, PlaceOrderPayload, PromoCode, User } from "@/types";
 import styles from "./OrderPage.module.css";
 
@@ -49,7 +50,7 @@ function CartProductRow({ item, updateQuantity, removeProduct }: {
 }) {
   const { product, variant, quantity } = item;
   const allItems = useCart(state => state.items);
-  const atLimit = allItems.filter(row => row.product.id === product.id).reduce((sum, row) => sum + row.quantity, 0) >= product.stock_qty;
+  const atLimit = quantityInCart(allItems, product, variant) >= variantStock(product, variant);
   return <article className={styles.productRow}>
     <div className={styles.productImage}><Image src={product.image_url} alt={product.name} width={110} height={130} /></div>
     <div className={styles.productInfo}>

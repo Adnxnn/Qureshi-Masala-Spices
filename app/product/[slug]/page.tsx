@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { getProductBySlug, getPublicRecipes } from '@/lib/actions'
 import ProductDetailClient from '@/components/site/ProductDetailClient'
+import { isSoldOut } from '@/lib/stock'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,7 +32,7 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
     description: product.description,
     image: product.image_url ? new URL(product.image_url, 'https://www.qmsfoods.in').href : undefined,
     brand: { '@type': 'Brand', name: "QMS" },
-    offers: offer ? { '@type': 'Offer', priceCurrency: 'INR', price: offer.price, availability: product.is_active && product.stock_qty > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: `https://www.qmsfoods.in/product/${product.slug}` } : undefined,
+    offers: offer ? { '@type': 'Offer', priceCurrency: 'INR', price: offer.price, availability: !isSoldOut(product) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: `https://www.qmsfoods.in/product/${product.slug}` } : undefined,
   }
 
   return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} /><ProductDetailClient product={product} relatedRecipes={relatedRecipes} /></>

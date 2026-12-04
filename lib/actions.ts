@@ -156,6 +156,14 @@ const generateSlug = (name: string) =>
 // ============================================
 // PRODUCTS
 // ============================================
+// Live on the storefront: active, not archived, inside its publish window.
+function isVisibleProduct(product: Product, now = Date.now()) {
+  if (!product.is_active || product.archived_at) return false
+  if (product.publish_at && new Date(product.publish_at).getTime() > now) return false
+  if (product.unpublish_at && new Date(product.unpublish_at).getTime() <= now) return false
+  return true
+}
+
 export async function getProducts(): Promise<Product[]> {
   const supabase = createServerSupabaseClient()
   const { data, error } = await supabase
@@ -164,7 +172,7 @@ export async function getProducts(): Promise<Product[]> {
     .eq('is_active', true)
     .order('name')
   if (error) throw error
-  return applyStorefrontRules(data as Product[], await getStoreSettings())
+  return applyStorefrontRules((data as Product[]).filter((product) => isVisibleProduct(product)), await getStoreSettings())
 }
 
 export async function getProductBySlug(slug: string) {
@@ -175,6 +183,7 @@ export async function getProductBySlug(slug: string) {
     .eq('slug', slug)
     .single()
   if (error) throw error
+  if (!isVisibleProduct(data as Product)) return null
   return applyStorefrontRules([data as Product], await getStoreSettings())[0] ?? null
 }
 
@@ -611,10 +620,10 @@ export async function placeOrder(
     const productIds = Array.from(new Set(formData.items.map(item => item.product.id)))
     const { data: rawProducts, error: productsError } = await adminSupabase
       .from('products')
-      .select('id, name, variants, stock_qty')
+      .select('id, name, variants, stock_qty, stock_mode, is_active, archived_at, publish_at, unpublish_at')
       .in('id', productIds)
-    const products = rawProducts as unknown as Array<Pick<Product, 'id' | 'name' | 'variants' | 'stock_qty'>> | null
-    if (productsError || !products || products.length !== productIds.length) {
+    const products = rawProducts as unknown as Product[] | null
+    if (productsError || !products || products.length !== productIds.length || products.some(product => !isVisibleProduct(product))) {
       return { success: false, error: 'A product in your bag is no longer available. Please refresh your bag.' }
     }
     // Deal-of-the-day prices are applied here too, so checkout charges the shown price.
@@ -632,7 +641,13 @@ export async function placeOrder(
       rpcItems.push({ product_id: product.id, product_name: product.name, variant_weight_grams: variant.weight_grams, quantity: item.quantity, unit_price: variant.price })
       verifiedItems.push({ ...item, product: { ...item.product, name: product.name }, variant })
     }
-    if (products.some(product => (quantities.get(product.id) ?? 0) > product.stock_qty)) {
+    // Shared stock: total per product. Per-size stock: per pack size.
+    const perSize = new Map<string, number>()
+    for (const item of rpcItems) perSize.set(`${item.product_id}:${item.variant_weight_grams}`, (perSize.get(`${item.product_id}:${item.variant_weight_grams}`) ?? 0) + item.quantity)
+    const overStock = products.some(product => product.stock_mode === 'per_variant'
+      ? product.variants.some(variant => (perSize.get(`${product.id}:${variant.weight_grams}`) ?? 0) > Number(variant.stock_qty ?? 0))
+      : (quantities.get(product.id) ?? 0) > product.stock_qty)
+    if (overStock) {
       return { success: false, error: 'One or more items in your bag just sold out. Please update your bag.' }
     }
     const subtotal = rpcItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)

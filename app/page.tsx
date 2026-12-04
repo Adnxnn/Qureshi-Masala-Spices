@@ -18,6 +18,7 @@ import BannerSlot from '@/components/site/BannerSlot'
 import type { HomepageSectionId } from '@/lib/config-registry'
 import { getPublishedReviews } from '@/lib/reviews'
 import { isBestSeller } from '@/lib/product-utils'
+import { isSoldOut } from '@/lib/stock'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,7 +32,7 @@ const categories = [
 export default async function HomePage() {
   const [products, recipes, settings, reviews] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings(), getPublishedReviews()])
   const { features, homepage_layout: layout, banners } = await getSiteConfigs()
-  const available = products.filter(product => product.is_active && product.stock_qty > 0 && product.variants.length > 0)
+  const available = products.filter(product => !isSoldOut(product))
   const bestsellers = available.filter(isBestSeller)
   const selection = (bestsellers.length > 0 ? bestsellers : available).slice(0, 4)
   const deal = getActiveDeal(settings)

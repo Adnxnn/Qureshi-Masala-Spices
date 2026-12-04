@@ -1,6 +1,7 @@
 import { getProducts } from '@/lib/actions'
 import { getSiteConfig } from '@/lib/site-config-server'
 import BannerSlot from '@/components/site/BannerSlot'
+import { getActiveCategories } from '@/lib/categories'
 import ClientShopPage from './ClientShopPage'
 import type { Metadata } from 'next'
 
@@ -12,11 +13,11 @@ export const metadata: Metadata = {
 }
 
 export default async function ShopPage() {
-  const [allProducts, banners] = await Promise.all([getProducts(), getSiteConfig('banners')])
+  const [allProducts, banners, categories] = await Promise.all([getProducts(), getSiteConfig('banners'), getActiveCategories()])
   return (
     <>
       <BannerSlot banners={banners.items} placement="shop_top" />
-      <ClientShopPage initialProducts={allProducts} />
+      <ClientShopPage initialProducts={allProducts} categories={categories} />
     </>
   )
 }

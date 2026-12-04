@@ -18,6 +18,7 @@ type AdminIconName =
   | 'storefront'
   | 'pages'
   | 'media'
+  | 'categories'
 
 type AdminNavItem = {
   href: string
@@ -30,6 +31,7 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: '/admin', label: 'Dashboard', icon: 'dashboard', permission: 'dashboard' },
   { href: '/admin/orders', label: 'Orders', icon: 'orders', permission: 'orders' },
   { href: '/admin/products', label: 'Products', icon: 'products', permission: 'products' },
+  { href: '/admin/categories', label: 'Categories', icon: 'categories', permission: 'products' },
   { href: '/admin/recipes', label: 'Recipes', icon: 'recipes', permission: 'recipes' },
   { href: '/admin/promo-codes', label: 'Promo Codes', icon: 'promos', permission: 'promos' },
   { href: '/admin/storefront', label: 'Storefront', icon: 'storefront', permission: 'site_config' },

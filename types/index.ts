@@ -1,7 +1,23 @@
 export type ProductVariant = {
-  weight_grams: number
+  weight_grams: number      // identifies the pack size
   price: number
-  original_price: number
+  original_price: number    // MRP / "was" price
+  label?: string            // optional display name, e.g. "Family jar"
+  sku?: string
+  stock_qty?: number        // used when the product's stock_mode is 'per_variant'
+}
+
+export type ProductAttribute = { label: string; value: string }
+
+export type Category = {
+  id: string
+  name: string
+  slug: string
+  parent_id: string | null
+  description: string | null
+  image_url: string | null
+  sort_order: number
+  is_active: boolean
 }
 
 export type Product = {
@@ -20,6 +36,14 @@ export type Product = {
   is_active: boolean
   is_bestseller?: boolean
   created_at: string
+  stock_mode?: 'shared' | 'per_variant'
+  images?: string[]
+  video_url?: string | null
+  attributes?: ProductAttribute[]
+  category_ids?: string[]
+  publish_at?: string | null
+  unpublish_at?: string | null
+  archived_at?: string | null
 }
 
 export type OrderStatus =

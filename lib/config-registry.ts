@@ -337,7 +337,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const COLOR = /^#[0-9a-f]{6}$/i
 // Site-relative path ("/shop", "/p/offer", "#section") or https URL.
 const LINK = /^(\/(?!\/)\S*|#\S+|https:\/\/\S+)$/
-const IMAGE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/storage\/v1\/object\/public\/\S+$|^\/images\/\S+$/
+// Uploaded images (Supabase storage) or images shipped with the site
+// (/images/..., file names may contain spaces).
+const IMAGE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/storage\/v1\/object\/public\/\S+$|^\/images\/[^"<>\\]+$/
 
 export function cleanScalar(field: ScalarField, raw: unknown, fallback: unknown): { value: unknown; error?: string } {
   switch (field.type) {

@@ -10,6 +10,8 @@ import { useCartNotifications } from '@/lib/cart-notifications'
 import type { Product } from '@/types'
 import { productUseLabel } from '@/lib/shop-discovery'
 import FavoriteButton from './FavoriteButton'
+import ProductMedia, { ProductThumbnails } from './ProductMedia'
+import { isSoldOut, quantityInCart, variantLabel, variantStock } from '@/lib/stock'
 import styles from './ProductDetail.module.css'
 
 const weight = (grams: number) => grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
@@ -18,8 +20,11 @@ const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'curren
 type RelatedRecipe = { name: string; slug: string; image: string | null; time: number | null }
 
 export default function ProductDetailClient({ product, relatedRecipes = [] }: { product: Product; relatedRecipes?: RelatedRecipe[] }) {
-  const [selected, setSelected] = useState(0)
+  const [selected, setSelected] = useState(() => Math.max(0, product.variants.findIndex(item => variantStock(product, item) > 0)))
   const [quantity, setQuantity] = useState(1)
+  const [mediaIndex, setMediaIndex] = useState(0)
+  const gallery = [product.image_url, ...(product.images ?? [])].filter(Boolean)
+  const attributes = (product.attributes ?? []).filter(item => item.label?.trim() && item.value?.trim())
   const [hydrated, setHydrated] = useState(false)
   const [feedback, setFeedback] = useState('')
   const items = useCart(state => state.items)
@@ -28,17 +33,17 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
   const router = useRouter()
   useEffect(() => { setHydrated(true) }, [])
   const variant = product.variants[selected] || product.variants[0]
-  const inCart = hydrated ? items.filter(item => item.product.id === product.id).reduce((sum, item) => sum + item.quantity, 0) : 0
-  const remaining = Math.max(0, product.stock_qty - inCart)
-  const unavailable = !product.is_active || product.stock_qty <= 0 || !variant
+  const inCart = hydrated ? quantityInCart(items, product, variant) : 0
+  const remaining = Math.max(0, variantStock(product, variant) - inCart)
+  const unavailable = isSoldOut(product) || !variant || variantStock(product, variant) <= 0
   const count = Math.min(quantity, Math.max(1, remaining))
   const disabled = !hydrated || unavailable || remaining < 1
   const label = unavailable ? 'Currently unavailable' : remaining < 1 ? 'Stock limit reached' : 'Add to cart'
 
   function add(checkout = false) {
     // Recheck the current store so repeated taps cannot exceed displayed stock.
-    const current = useCart.getState().items.filter(item => item.product.id === product.id).reduce((sum, item) => sum + item.quantity, 0)
-    if (disabled || !variant || current + count > product.stock_qty) return
+    const current = quantityInCart(useCart.getState().items, product, variant)
+    if (disabled || !variant || current + count > variantStock(product, variant)) return
     for (let i = 0; i < count; i++) addItem(product, variant)
     setFeedback(`${count} × ${weight(variant.weight_grams)} added to your cart.`)
     addNotification(product.name, product.image_url, variant.weight_grams, count)
@@ -52,17 +57,18 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
         <div className={styles.gallery}>
           <div className={styles.halo} aria-hidden="true" />
           <FavoriteButton productId={product.id} productName={product.name} className={styles.favoriteButton} />
-          {product.image_url ? <Image src={product.image_url} alt={`${product.name} pack`} fill priority sizes="(max-width: 767px) 90vw, 45vw" className={styles.pack} /> : <ShoppingBag size={72} aria-label="Product image unavailable" />}
+          {gallery.length ? <Image key={gallery[mediaIndex]} src={gallery[mediaIndex] ?? gallery[0]} alt={`${product.name}, photo ${mediaIndex + 1}`} fill priority sizes="(max-width: 767px) 90vw, 45vw" className={styles.pack} /> : <ShoppingBag size={72} aria-label="Product image unavailable" />}
           <span className={styles.galleryLabel}>QMS</span>
         </div>
+        <div><ProductThumbnails images={gallery} selected={mediaIndex} onSelect={setMediaIndex} name={product.name} /><ProductMedia videoUrl={product.video_url} name={product.name} /></div>
         <div className={styles.details}>
           <p className={styles.eyebrow}>{productUseLabel(product)}</p>
           <h1>{product.name}</h1>
           <p className={styles.description}>{product.description}</p>
-          <div className={styles.atGlance} aria-label="Product overview"><span>Made for <strong>{product.short_description || product.name}</strong></span><span>Pack choices <strong>{product.variants.map(item => weight(item.weight_grams)).join(' · ')}</strong></span></div>
+          <div className={styles.atGlance} aria-label="Product overview"><span>Made for <strong>{product.short_description || product.name}</strong></span><span>Pack choices <strong>{product.variants.map(item => variantLabel(item)).join(' · ')}</strong></span></div>
           <div className={styles.price}><strong>{variant ? money(variant.price) : 'Unavailable'}</strong>{variant && variant.original_price > variant.price && <del>{money(variant.original_price)}</del>}</div>
-          <p className={styles.availability}>{unavailable ? 'This blend is currently unavailable.' : remaining < 1 ? 'All available packs are already in your cart.' : 'Available to order'}</p>
-          {variant && <fieldset className={styles.sizes}><legend>Choose your pack</legend><div>{product.variants.map((option, index) => <button type="button" key={option.weight_grams} aria-pressed={selected === index} disabled={unavailable} onClick={() => { setSelected(index); setFeedback('') }}><span>{weight(option.weight_grams)}</span><small>{money(option.price)}</small>{selected === index && <Check size={16} aria-hidden="true" />}</button>)}</div></fieldset>}
+          <p className={styles.availability}>{isSoldOut(product) ? 'This blend is currently unavailable.' : unavailable ? 'This pack size is sold out. Try another size.' : remaining < 1 ? 'All available packs are already in your cart.' : 'Available to order'}</p>
+          {variant && <fieldset className={styles.sizes}><legend>Choose your pack</legend><div>{product.variants.map((option, index) => <button type="button" key={option.weight_grams} aria-pressed={selected === index} disabled={isSoldOut(product)} onClick={() => { setSelected(index); setFeedback(''); setQuantity(1) }}><span>{variantLabel(option)}</span><small>{variantStock(product, option) > 0 ? money(option.price) : 'Sold out'}</small>{selected === index && <Check size={16} aria-hidden="true" />}</button>)}</div></fieldset>}
           <div className={styles.purchase}>
             <div className={styles.quantity} aria-label="Quantity">
               <button type="button" aria-label="Decrease quantity" disabled={count <= 1 || disabled} onClick={() => setQuantity(count - 1)}><Minus size={18} /></button>
@@ -77,6 +83,7 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
           {relatedRecipes[0] && <Link href={`/recipes/${relatedRecipes[0].slug}`} className={styles.recipePrompt}><span><small>FROM PACK TO PLATE</small><strong>Make {relatedRecipes[0].name}</strong><em>{relatedRecipes[0].time ? `${relatedRecipes[0].time} min recipe` : 'See the recipe'}</em></span><ArrowUpRight size={20} aria-hidden="true" /></Link>}
           <div className={styles.accordions}>
             <details><summary>Delivery &amp; ordering</summary><p>Delivery availability, charges and timing are confirmed by our team on WhatsApp after you submit your order.</p><Link href="/contact">Ask about your delivery area →</Link></details>
+            {attributes.length > 0 && <details open><summary>Product details</summary><dl className="grid grid-cols-[minmax(110px,auto)_1fr] gap-x-4 gap-y-2 text-sm">{attributes.map(item => <div key={item.label} className="contents"><dt className="font-semibold">{item.label}</dt><dd className="whitespace-pre-line">{item.value}</dd></div>)}</dl></details>}
             <details><summary>Ingredients, allergens &amp; storage</summary><p>Keep sealed in a cool, dry place. The full ingredient list, allergen details and best-before date are printed on the pack. Please ask our team for the current label before ordering if you need to check an ingredient or allergen.</p><Link href="/contact">Ask about this pack →</Link></details>
             <details><summary>Need a little inspiration?</summary><p>Find ideas for your next meal in our recipe collection.</p><Link href="/recipes">Explore recipes →</Link></details>
           </div>
