@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { adminGetOrders, adminGetProducts } from '@/lib/admin-actions'
 import { adminGetPendingApprovals } from '@/lib/config-actions'
+import { adminGetPendingPageApprovals } from '@/lib/page-actions'
 import { requireAdminContext } from '@/lib/admin-auth'
 import { can } from '@/lib/permissions'
 import type { OrderStatus } from '@/types'
@@ -28,6 +29,8 @@ export default async function AdminDashboard() {
     can(actor.role, 'products') ? adminGetProducts() : Promise.resolve([]),
     adminGetPendingApprovals(),
   ])
+  const pageApprovals = await adminGetPendingPageApprovals()
+  const configHref = (key: string) => (['features', 'business'].includes(key) ? '/admin/site-settings' : '/admin/storefront')
 
   const totalRevenue = orders
     .filter((order) => order.status !== 'cancelled')
@@ -68,13 +71,19 @@ export default async function AdminDashboard() {
         </h1>
       </div>
 
-      {approvals.length > 0 && (
+      {(approvals.length > 0 || pageApprovals.length > 0) && (
         <section className="mb-6 rounded-[2px] border border-gold/30 bg-gold/10 p-4">
           <h2 className="mb-2 text-sm font-semibold text-gold">Waiting for your approval</h2>
           <ul className="space-y-1 text-sm text-white/80">
             {approvals.map((item) => (
               <li key={item.key}>
-                <Link href={`/admin/site-settings#${item.key}`} className="underline-offset-4 hover:underline">{item.label}</Link>
+                <Link href={`${configHref(item.key)}#${item.key}`} className="underline-offset-4 hover:underline">{item.label}</Link>
+                <span className="text-white/45"> · draft by {item.updated_by_email ?? 'a team member'}</span>
+              </li>
+            ))}
+            {pageApprovals.map((item) => (
+              <li key={item.id}>
+                <Link href={`/admin/pages/${item.id}`} className="underline-offset-4 hover:underline">Page: {item.title}</Link>
                 <span className="text-white/45"> · draft by {item.updated_by_email ?? 'a team member'}</span>
               </li>
             ))}

@@ -15,6 +15,9 @@ type AdminIconName =
   | 'site'
   | 'team'
   | 'activity'
+  | 'storefront'
+  | 'pages'
+  | 'media'
 
 type AdminNavItem = {
   href: string
@@ -29,7 +32,10 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: '/admin/products', label: 'Products', icon: 'products', permission: 'products' },
   { href: '/admin/recipes', label: 'Recipes', icon: 'recipes', permission: 'recipes' },
   { href: '/admin/promo-codes', label: 'Promo Codes', icon: 'promos', permission: 'promos' },
-  { href: '/admin/homepage', label: 'Homepage', icon: 'homepage', permission: 'homepage' },
+  { href: '/admin/storefront', label: 'Storefront', icon: 'storefront', permission: 'site_config' },
+  { href: '/admin/homepage', label: 'Deal & Reviews', icon: 'homepage', permission: 'homepage' },
+  { href: '/admin/pages', label: 'Pages', icon: 'pages', permission: 'homepage' },
+  { href: '/admin/media', label: 'Media Library', icon: 'media', permission: 'homepage' },
   { href: '/admin/settings', label: 'Store Settings', icon: 'settings', permission: 'store_settings' },
   { href: '/admin/site-settings', label: 'Site Settings', icon: 'site', permission: 'site_config' },
   { href: '/admin/team', label: 'Team', icon: 'team', permission: 'team' },

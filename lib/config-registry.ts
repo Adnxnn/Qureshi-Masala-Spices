@@ -1,50 +1,265 @@
 // Registry of admin-editable setting groups. Each group is stored as one
 // JSON value in site_config (published) / site_config_drafts (draft) and
-// gets version history and rollback automatically. To add a new group,
-// add an entry here and read it with getSiteConfig(key) on the server or
-// useSiteConfig() in the browser. The admin editor is generated from it.
+// gets drafts, preview, approval, version history and rollback for free.
+// To add a group: add an entry here, read it with getSiteConfig(key) on the
+// server or useSiteConfig() in the browser. The admin editor is generated
+// from the field definitions.
 
-export type ConfigField =
-  | { name: string; label: string; type: 'boolean'; help?: string }
-  | { name: string; label: string; type: 'number'; min: number; max: number; step?: number; help?: string }
-  | { name: string; label: string; type: 'text' | 'textarea' | 'email' | 'url' | 'phone'; maxLength: number; required?: boolean; help?: string; placeholder?: string }
+type BaseField = { name: string; label: string; help?: string }
+
+export type ScalarField =
+  | (BaseField & { type: 'boolean' })
+  | (BaseField & { type: 'number'; min: number; max: number; step?: number })
+  | (BaseField & { type: 'text' | 'textarea' | 'email' | 'url' | 'link' | 'phone'; maxLength: number; required?: boolean; placeholder?: string })
+  | (BaseField & { type: 'select'; options: ReadonlyArray<{ value: string; label: string }> })
+  | (BaseField & { type: 'color' })
+  | (BaseField & { type: 'datetime' })
+  | (BaseField & { type: 'image'; folder: 'media' | 'banners' })
+
+export type ListField = BaseField & {
+  type: 'list'
+  itemLabel: string
+  maxItems: number
+  itemFields: readonly ScalarField[]
+  // Lists with fixed items (e.g. homepage sections) can be reordered and
+  // edited but not added to or removed from.
+  fixedItems?: boolean
+}
+
+export type ConfigField = ScalarField | ListField
 
 export type ConfigGroup = {
   key: string
   label: string
   description: string
-  fields: ConfigField[]
+  section: 'storefront' | 'business'
+  fields: readonly ConfigField[]
   defaults: Record<string, unknown>
 }
 
+export const HOMEPAGE_SECTIONS = [
+  { value: 'hero', label: 'Hero (headline and product carousel)' },
+  { value: 'service_bar', label: 'Three-step service bar' },
+  { value: 'banners_top', label: 'Banners: top slot' },
+  { value: 'deal', label: 'Deal of the day' },
+  { value: 'spice_finder', label: 'Spice finder' },
+  { value: 'collection', label: 'Collection categories' },
+  { value: 'bestsellers', label: 'Bestsellers / product strip' },
+  { value: 'banners_middle', label: 'Banners: middle slot' },
+  { value: 'spice_to_supper', label: 'Spice to supper' },
+  { value: 'process', label: 'How we make it' },
+  { value: 'story', label: 'Our story' },
+  { value: 'reviews', label: 'Customer reviews' },
+  { value: 'recipes', label: 'Recipes' },
+  { value: 'banners_bottom', label: 'Banners: bottom slot' },
+  { value: 'closing', label: 'Closing section (heritage, retailers, how to order)' },
+] as const
+
+export type HomepageSectionId = (typeof HOMEPAGE_SECTIONS)[number]['value']
+
+const DEVICE_OPTIONS = [
+  { value: 'all', label: 'Desktop and mobile' },
+  { value: 'desktop', label: 'Desktop only' },
+  { value: 'mobile', label: 'Mobile only' },
+] as const
+
+const BANNER_PLACEMENTS = [
+  { value: 'home_top', label: 'Homepage: top slot' },
+  { value: 'home_middle', label: 'Homepage: middle slot' },
+  { value: 'home_bottom', label: 'Homepage: bottom slot' },
+  { value: 'shop_top', label: 'Shop page: top' },
+] as const
+
 export const CONFIG_GROUPS = [
+  {
+    key: 'homepage_layout',
+    label: 'Homepage sections',
+    description: 'Drag to reorder, switch sections on or off, and choose where each one shows.',
+    section: 'storefront',
+    fields: [
+      {
+        name: 'sections',
+        label: 'Sections',
+        type: 'list',
+        itemLabel: 'section',
+        maxItems: HOMEPAGE_SECTIONS.length,
+        fixedItems: true,
+        itemFields: [
+          { name: 'id', label: 'Section', type: 'select', options: HOMEPAGE_SECTIONS },
+          { name: 'visible', label: 'Show', type: 'boolean' },
+          { name: 'devices', label: 'Show on', type: 'select', options: DEVICE_OPTIONS },
+        ],
+      },
+    ],
+    defaults: {
+      sections: HOMEPAGE_SECTIONS.map((section) => ({ id: section.value, visible: true, devices: 'all' })),
+    },
+  },
+  {
+    key: 'announcement',
+    label: 'Announcement bar',
+    description: 'A slim bar above the header on every page. Messages rotate.',
+    section: 'storefront',
+    fields: [
+      { name: 'enabled', label: 'Show the announcement bar', type: 'boolean' },
+      {
+        name: 'messages',
+        label: 'Messages',
+        type: 'list',
+        itemLabel: 'message',
+        maxItems: 6,
+        itemFields: [
+          { name: 'text', label: 'Message', type: 'text', maxLength: 140, required: true },
+          { name: 'link', label: 'Link (optional)', type: 'link', maxLength: 300, placeholder: '/shop or https://…' },
+        ],
+      },
+      { name: 'countdown_ends_at', label: 'Countdown to (optional)', type: 'datetime', help: 'Shows “ends in 2d 4h 10m” next to the message until this time.' },
+      { name: 'background', label: 'Background colour', type: 'color' },
+      { name: 'text_color', label: 'Text colour', type: 'color' },
+      { name: 'starts_at', label: 'Start showing at (optional)', type: 'datetime' },
+      { name: 'ends_at', label: 'Stop showing at (optional)', type: 'datetime' },
+    ],
+    defaults: { enabled: false, messages: [], countdown_ends_at: '', background: '#d9ba79', text_color: '#17130d', starts_at: '', ends_at: '' },
+  },
+  {
+    key: 'banners',
+    label: 'Banners',
+    description: 'Promotional images with separate desktop and mobile versions. Add the banner slots to the homepage in “Homepage sections”.',
+    section: 'storefront',
+    fields: [
+      {
+        name: 'items',
+        label: 'Banners',
+        type: 'list',
+        itemLabel: 'banner',
+        maxItems: 20,
+        itemFields: [
+          { name: 'enabled', label: 'Active', type: 'boolean' },
+          { name: 'placement', label: 'Where', type: 'select', options: BANNER_PLACEMENTS },
+          { name: 'image_desktop', label: 'Desktop image (wide, e.g. 1600×500)', type: 'image', folder: 'banners' },
+          { name: 'image_mobile', label: 'Mobile image (e.g. 800×800). Leave empty to use the desktop image', type: 'image', folder: 'banners' },
+          { name: 'alt', label: 'Image description (for screen readers)', type: 'text', maxLength: 160, required: true },
+          { name: 'link', label: 'Link (optional)', type: 'link', maxLength: 300, placeholder: '/shop or /p/diwali-offers' },
+          { name: 'countdown_ends_at', label: 'Countdown to (optional)', type: 'datetime' },
+          { name: 'starts_at', label: 'Start showing at (optional)', type: 'datetime' },
+          { name: 'ends_at', label: 'Stop showing at (optional)', type: 'datetime' },
+        ],
+      },
+    ],
+    defaults: { items: [] },
+  },
+  {
+    key: 'popup',
+    label: 'Popup',
+    description: 'A promotional popup. Visitors can close it, and it waits before showing again.',
+    section: 'storefront',
+    fields: [
+      { name: 'enabled', label: 'Show the popup', type: 'boolean' },
+      { name: 'title', label: 'Title', type: 'text', maxLength: 80 },
+      { name: 'text', label: 'Text', type: 'textarea', maxLength: 300 },
+      { name: 'image', label: 'Image (optional)', type: 'image', folder: 'media' },
+      { name: 'button_label', label: 'Button label', type: 'text', maxLength: 40, placeholder: 'Shop now' },
+      { name: 'button_link', label: 'Button link', type: 'link', maxLength: 300, placeholder: '/shop' },
+      { name: 'pages', label: 'Show on', type: 'select', options: [{ value: 'home', label: 'Homepage only' }, { value: 'all', label: 'Every page' }] },
+      { name: 'delay_seconds', label: 'Wait before showing (seconds)', type: 'number', min: 0, max: 120, step: 1 },
+      { name: 'frequency_days', label: 'Show again after (days)', type: 'number', min: 0, max: 365, step: 1, help: '0 = every visit.' },
+      { name: 'starts_at', label: 'Start showing at (optional)', type: 'datetime' },
+      { name: 'ends_at', label: 'Stop showing at (optional)', type: 'datetime' },
+    ],
+    defaults: { enabled: false, title: '', text: '', image: '', button_label: '', button_link: '', pages: 'home', delay_seconds: 4, frequency_days: 3, starts_at: '', ends_at: '' },
+  },
+  {
+    key: 'header',
+    label: 'Header & menu',
+    description: 'The logo and the main menu links.',
+    section: 'storefront',
+    fields: [
+      { name: 'logo_url', label: 'Logo image (optional)', type: 'image', folder: 'media', help: 'Leave empty to use the standard QMS logo.' },
+      {
+        name: 'menu',
+        label: 'Menu links',
+        type: 'list',
+        itemLabel: 'link',
+        maxItems: 10,
+        itemFields: [
+          { name: 'label', label: 'Label', type: 'text', maxLength: 30, required: true },
+          { name: 'href', label: 'Link', type: 'link', maxLength: 300, placeholder: '/shop' },
+        ],
+      },
+    ],
+    defaults: {
+      logo_url: '',
+      menu: [
+        { label: 'Shop spices', href: '/shop' },
+        { label: 'Recipes', href: '/recipes' },
+        { label: 'Our story', href: '/our-story' },
+        { label: 'Our heritage', href: '/our-heritage' },
+        { label: 'For retailers', href: '/stock-our-products' },
+        { label: 'Contact', href: '/contact' },
+      ],
+    },
+  },
+  {
+    key: 'footer',
+    label: 'Footer',
+    description: 'Footer text and link columns. Links with the same column name are grouped together.',
+    section: 'storefront',
+    fields: [
+      { name: 'signoff_title', label: 'Big sign-off line', type: 'text', maxLength: 60 },
+      { name: 'signoff_highlight', label: 'Sign-off highlight (italic)', type: 'text', maxLength: 60 },
+      { name: 'signoff_sub', label: 'Sign-off small text', type: 'text', maxLength: 80 },
+      { name: 'intro', label: 'Text under the logo', type: 'textarea', maxLength: 200 },
+      {
+        name: 'links',
+        label: 'Footer links',
+        type: 'list',
+        itemLabel: 'link',
+        maxItems: 24,
+        itemFields: [
+          { name: 'column', label: 'Column', type: 'text', maxLength: 30, required: true },
+          { name: 'label', label: 'Label', type: 'text', maxLength: 40, required: true },
+          { name: 'href', label: 'Link', type: 'link', maxLength: 300 },
+        ],
+      },
+      { name: 'copyright', label: 'Copyright name', type: 'text', maxLength: 60 },
+    ],
+    defaults: {
+      signoff_title: 'A little spice.',
+      signoff_highlight: 'Endless possibilities.',
+      signoff_sub: 'Make something worth sharing.',
+      intro: "For the meals you grew up with.\nAnd the ones you'll make your own.",
+      links: [
+        { column: 'Explore', label: 'All spices', href: '/shop' },
+        { column: 'Explore', label: 'Your favorites', href: '/favorites' },
+        { column: 'Explore', label: 'Recipes', href: '/recipes' },
+        { column: 'Explore', label: 'Our story', href: '/our-story' },
+        { column: 'Explore', label: 'Our heritage', href: '/our-heritage' },
+        { column: 'Here to help', label: 'My account', href: '/account' },
+        { column: 'Here to help', label: 'Your cart', href: '/order' },
+        { column: 'Here to help', label: 'Common questions', href: '/faq' },
+        { column: 'Here to help', label: 'Delivery & returns', href: '/terms#delivery' },
+        { column: 'Here to help', label: 'Contact us', href: '/contact' },
+        { column: "Let's connect", label: 'Stock our products', href: '/stock-our-products' },
+      ],
+      copyright: 'QMS',
+    },
+  },
   {
     key: 'features',
     label: 'Feature switches',
-    description: 'Turn website sections and features on or off.',
+    description: 'Turn site-wide features on or off. Homepage sections are managed in “Homepage sections”.',
+    section: 'business',
     fields: [
-      { name: 'show_deal_section', label: 'Deal of the day on homepage', type: 'boolean' },
-      { name: 'show_bestsellers_section', label: 'Bestsellers / product strip on homepage', type: 'boolean' },
-      { name: 'show_spice_finder', label: 'Spice finder on homepage', type: 'boolean' },
-      { name: 'show_process_section', label: '“How we make it” on homepage', type: 'boolean', help: 'Also needs steps written in Admin → Homepage.' },
-      { name: 'show_reviews_section', label: 'Customer reviews on homepage', type: 'boolean', help: 'Also needs at least one published review.' },
-      { name: 'show_recipes', label: 'Recipes in the menu and on the homepage', type: 'boolean' },
+      { name: 'show_recipes', label: 'Recipes in the menu and footer', type: 'boolean' },
       { name: 'show_favorites', label: 'Favourites (wishlist) heart in the header', type: 'boolean' },
     ],
-    defaults: {
-      show_deal_section: true,
-      show_bestsellers_section: true,
-      show_spice_finder: true,
-      show_process_section: true,
-      show_reviews_section: true,
-      show_recipes: true,
-      show_favorites: true,
-    },
+    defaults: { show_recipes: true, show_favorites: true },
   },
   {
     key: 'business',
     label: 'Business rules & contact',
     description: 'Order rules and the contact details shown across the website.',
+    section: 'business',
     fields: [
       { name: 'minimum_order_amount', label: 'Minimum order amount (₹, after discounts)', type: 'number', min: 0, max: 100000, step: 1 },
       { name: 'payment_window_minutes', label: 'Time to complete online payment (minutes)', type: 'number', min: 15, max: 120, step: 1, help: 'Unpaid orders are cancelled and their stock released after this.' },
@@ -64,56 +279,137 @@ export const CONFIG_GROUPS = [
 
 export type ConfigKey = (typeof CONFIG_GROUPS)[number]['key']
 
-export type FeaturesConfig = { [K in keyof (typeof CONFIG_GROUPS)[0]['defaults']]: boolean }
-export type BusinessConfig = {
-  minimum_order_amount: number
-  payment_window_minutes: number
-  whatsapp_number: string
-  contact_email: string
-  instagram_url: string
+export type LinkItem = { label: string; href: string }
+export type HomepageSectionConfig = { id: HomepageSectionId; visible: boolean; devices: 'all' | 'desktop' | 'mobile' }
+export type BannerItem = {
+  enabled: boolean
+  placement: 'home_top' | 'home_middle' | 'home_bottom' | 'shop_top'
+  image_desktop: string
+  image_mobile: string
+  alt: string
+  link: string
+  countdown_ends_at: string
+  starts_at: string
+  ends_at: string
 }
-export type ConfigValues = { features: FeaturesConfig; business: BusinessConfig }
+
+export type ConfigValues = {
+  homepage_layout: { sections: HomepageSectionConfig[] }
+  announcement: { enabled: boolean; messages: Array<{ text: string; link: string }>; countdown_ends_at: string; background: string; text_color: string; starts_at: string; ends_at: string }
+  banners: { items: BannerItem[] }
+  popup: { enabled: boolean; title: string; text: string; image: string; button_label: string; button_link: string; pages: 'home' | 'all'; delay_seconds: number; frequency_days: number; starts_at: string; ends_at: string }
+  header: { logo_url: string; menu: LinkItem[] }
+  footer: { signoff_title: string; signoff_highlight: string; signoff_sub: string; intro: string; links: Array<LinkItem & { column: string }>; copyright: string }
+  features: { show_recipes: boolean; show_favorites: boolean }
+  business: { minimum_order_amount: number; payment_window_minutes: number; whatsapp_number: string; contact_email: string; instagram_url: string }
+}
 
 export function getConfigGroup(key: string): ConfigGroup | undefined {
   return (CONFIG_GROUPS as readonly ConfigGroup[]).find((group) => group.key === key)
 }
 
-// Fill missing fields from defaults; drop unknown fields.
+// Fill missing fields from defaults; drop unknown fields. Fixed lists
+// (homepage sections) always contain every known item exactly once.
 export function withDefaults(group: ConfigGroup, value: unknown): Record<string, unknown> {
   const source = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
-  return Object.fromEntries(group.fields.map((field) => [field.name, source[field.name] ?? group.defaults[field.name]]))
+  const result: Record<string, unknown> = {}
+  for (const field of group.fields) {
+    const raw = source[field.name] ?? group.defaults[field.name]
+    if (field.type === 'list') {
+      const list = Array.isArray(raw) ? raw : []
+      result[field.name] = field.fixedItems ? completeFixedList(list, group.defaults[field.name] as any[]) : list
+    } else {
+      result[field.name] = raw
+    }
+  }
+  return result
+}
+
+function completeFixedList(list: any[], defaults: any[]) {
+  const known = new Map(defaults.map((item) => [item.id, item]))
+  const seen = new Set<string>()
+  const ordered = list.filter((item) => item && known.has(item.id) && !seen.has(item.id) && seen.add(item.id))
+  const missing = defaults.filter((item) => !seen.has(item.id)).map((item) => ({ ...item, visible: false }))
+  return [...ordered.map((item) => ({ ...known.get(item.id), ...item })), ...missing]
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const COLOR = /^#[0-9a-f]{6}$/i
+// Site-relative path ("/shop", "/p/offer", "#section") or https URL.
+const LINK = /^(\/(?!\/)\S*|#\S+|https:\/\/\S+)$/
+const IMAGE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/storage\/v1\/object\/public\/\S+$|^\/images\/\S+$/
 
-// Validate and clean a submitted value. Returns errors by field name.
+export function cleanScalar(field: ScalarField, raw: unknown, fallback: unknown): { value: unknown; error?: string } {
+  switch (field.type) {
+    case 'boolean':
+      return { value: raw === true || raw === 'true' }
+    case 'number': {
+      const number = Number(raw)
+      if (!Number.isFinite(number) || number < field.min || number > field.max) {
+        return { value: Number.isFinite(number) ? number : fallback, error: `Enter a number from ${field.min} to ${field.max}.` }
+      }
+      return { value: number }
+    }
+    case 'select': {
+      const text = String(raw ?? '')
+      return field.options.some((option) => option.value === text) ? { value: text } : { value: fallback ?? field.options[0].value }
+    }
+    case 'color': {
+      const text = String(raw ?? '').trim()
+      return COLOR.test(text) ? { value: text.toLowerCase() } : { value: fallback, error: 'Pick a colour.' }
+    }
+    case 'datetime': {
+      const text = String(raw ?? '').trim()
+      if (!text) return { value: '' }
+      const date = new Date(text)
+      return Number.isNaN(date.getTime()) ? { value: '', error: 'Enter a valid date and time.' } : { value: date.toISOString() }
+    }
+    case 'image': {
+      const text = String(raw ?? '').trim()
+      if (!text) return { value: '' }
+      return IMAGE.test(text) ? { value: text } : { value: '', error: 'Upload the image or pick one from the media library.' }
+    }
+    default: {
+      const text = String(raw ?? '').trim().slice(0, field.maxLength)
+      if (field.required && !text) return { value: text, error: 'This is required.' }
+      if (text && field.type === 'email' && !EMAIL.test(text)) return { value: text, error: 'Enter a valid email address.' }
+      if (text && field.type === 'url' && !/^https:\/\/\S+$/.test(text)) return { value: text, error: 'Enter a full link starting with https://' }
+      if (text && field.type === 'link' && !LINK.test(text)) return { value: text, error: 'Use a page path like /shop or a link starting with https://' }
+      if (text && field.type === 'phone' && !/^\d{10,15}$/.test(text)) return { value: text, error: 'Digits only, with country code (10–15 digits).' }
+      return { value: text }
+    }
+  }
+}
+
+// Validate and clean a submitted value. Errors are keyed by field name,
+// or "list.index.field" for list items.
 export function validateConfig(group: ConfigGroup, value: unknown): { value: Record<string, unknown>; errors: Record<string, string> } {
   const input = withDefaults(group, value)
   const cleaned: Record<string, unknown> = {}
   const errors: Record<string, string> = {}
 
   for (const field of group.fields) {
-    const raw = input[field.name]
-    switch (field.type) {
-      case 'boolean':
-        cleaned[field.name] = raw === true || raw === 'true'
-        break
-      case 'number': {
-        const number = Number(raw)
-        if (!Number.isFinite(number) || number < field.min || number > field.max) {
-          errors[field.name] = `Enter a number from ${field.min} to ${field.max}.`
+    if (field.type === 'list') {
+      const items = (input[field.name] as unknown[]).slice(0, field.maxItems)
+      cleaned[field.name] = items.map((item, index) => {
+        const source = item && typeof item === 'object' ? (item as Record<string, unknown>) : {}
+        const row: Record<string, unknown> = {}
+        for (const itemField of field.itemFields) {
+          const { value: itemValue, error } = cleanScalar(itemField, source[itemField.name], undefined)
+          row[itemField.name] = itemValue
+          if (error) errors[`${field.name}.${index}.${itemField.name}`] = error
         }
-        cleaned[field.name] = Number.isFinite(number) ? number : group.defaults[field.name]
-        break
+        return row
+      })
+      if (field.name === 'items' && group.key === 'banners') {
+        ;(cleaned[field.name] as Record<string, unknown>[]).forEach((row, index) => {
+          if (!row.image_desktop) errors[`items.${index}.image_desktop`] = 'Add a desktop image.'
+        })
       }
-      default: {
-        const text = String(raw ?? '').trim().slice(0, field.maxLength)
-        if (field.required && !text) errors[field.name] = 'This is required.'
-        else if (text && field.type === 'email' && !EMAIL.test(text)) errors[field.name] = 'Enter a valid email address.'
-        else if (text && field.type === 'url' && !/^https:\/\/\S+$/.test(text)) errors[field.name] = 'Enter a full link starting with https://'
-        else if (text && field.type === 'phone' && !/^\d{10,15}$/.test(text)) errors[field.name] = 'Digits only, with country code (10–15 digits).'
-        cleaned[field.name] = text
-      }
+    } else {
+      const { value: fieldValue, error } = cleanScalar(field, input[field.name], group.defaults[field.name])
+      cleaned[field.name] = fieldValue
+      if (error) errors[field.name] = error
     }
   }
 
@@ -121,5 +417,14 @@ export function validateConfig(group: ConfigGroup, value: unknown): { value: Rec
 }
 
 export function defaultConfigValues(): ConfigValues {
-  return Object.fromEntries((CONFIG_GROUPS as readonly ConfigGroup[]).map((group) => [group.key, { ...group.defaults }])) as ConfigValues
+  return Object.fromEntries(
+    (CONFIG_GROUPS as readonly ConfigGroup[]).map((group) => [group.key, withDefaults(group, undefined)]),
+  ) as unknown as ConfigValues
+}
+
+// Shared by banners, popups and the announcement bar.
+export function isWithinSchedule(item: { starts_at?: string; ends_at?: string }, now = Date.now()) {
+  if (item.starts_at && new Date(item.starts_at).getTime() > now) return false
+  if (item.ends_at && new Date(item.ends_at).getTime() <= now) return false
+  return true
 }

@@ -14,8 +14,9 @@ import styles from './Navigation.module.css'
 const links = [['/shop', 'Shop spices'], ['/recipes', 'Recipes'], ['/our-story', 'Our story'], ['/our-heritage', 'Our heritage'], ['/stock-our-products', 'For retailers'], ['/contact', 'Contact']]
 export default function Header({ user }: { user: UserType | null }) {
   const pathname = usePathname()
-  const { features } = useSiteConfig()
-  const visibleLinks = links.filter(([href]) => href !== '/recipes' || features.show_recipes)
+  const { features, header } = useSiteConfig()
+  const menu = header.menu.length ? header.menu.map((item) => [item.href || '/', item.label] as [string, string]) : links
+  const visibleLinks = menu.filter(([href]) => href !== '/recipes' || features.show_recipes)
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const [panel, setPanel] = useState<'menu' | 'search'>('menu')
@@ -41,7 +42,7 @@ export default function Header({ user }: { user: UserType | null }) {
   return <>
     <a className={styles.skip} href="#main-content">Skip to content</a>
     <header className={styles.header}><div className={styles.bar}>
-      <Link href="/" aria-label="QMS home" className={styles.logo}><BrandMark /></Link>
+      <Link href="/" aria-label="QMS home" className={styles.logo}><BrandMark src={header.logo_url || undefined} /></Link>
       <nav aria-label="Main navigation" className={styles.desktop}>{visibleLinks.map(([href, label]) => <Link key={href} href={href} aria-current={pathname.startsWith(href) ? 'page' : undefined}>{label}</Link>)}</nav>
       <div className={styles.actions}>
         <button aria-label="Search spices" onClick={e => openPanel('search', e.currentTarget)}><Search size={21} /></button>

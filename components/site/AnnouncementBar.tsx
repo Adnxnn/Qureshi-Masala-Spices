@@ -1,84 +1,73 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 
-const announcements = [
-  "Freshly ground in small batches — authentic taste, every time.",
-  "Order directly via WhatsApp for quick delivery.",
-  "Looking to stock our products? Get in touch!",
-  "Available in multiple pack sizes to suit your needs."
-]
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useSiteConfig } from '@/lib/site-config-client'
+import { isWithinSchedule } from '@/lib/config-registry'
+import Countdown from './Countdown'
 
+const ROTATE_MS = 5000
+
+// Admin-managed bar above the header (Admin → Storefront → Announcement bar).
 export default function AnnouncementBar() {
-  const [currentIndex, setCurrentIndex] = useState(0)
-  const [isPaused, setIsPaused] = useState(false)
-  const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const { announcement } = useSiteConfig()
+  const messages = announcement.messages.filter((message) => message.text?.trim())
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [scheduled, setScheduled] = useState(true)
 
-  const nextSlide = () => {
-    setCurrentIndex((prev) => (prev + 1) % announcements.length)
-  }
-
-  const prevSlide = () => {
-    setCurrentIndex((prev) => (prev - 1 + announcements.length) % announcements.length)
-  }
+  // Check the schedule in the browser too, so a cached page still respects it.
+  useEffect(() => {
+    setScheduled(isWithinSchedule(announcement))
+  }, [announcement])
 
   useEffect(() => {
-    if (isPaused) return
-    intervalRef.current = setInterval(nextSlide, 5000)
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
-    }
-  }, [isPaused])
+    if (paused || messages.length < 2) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => setIndex((value) => (value + 1) % messages.length), ROTATE_MS)
+    return () => window.clearInterval(timer)
+  }, [paused, messages.length])
+
+  if (!announcement.enabled || !scheduled || messages.length === 0) return null
+
+  const current = messages[index % messages.length]
+  const style = { background: announcement.background, color: announcement.text_color }
+  const content = (
+    <>
+      {current.text}
+      {announcement.countdown_ends_at && <Countdown endsAt={announcement.countdown_ends_at} prefix=" · Ends in" className="font-semibold" />}
+    </>
+  )
 
   return (
-    <div 
-      className="w-full bg-gradient-to-r from-[#6B1A1A] via-[#8B2525] to-[#6B1A1A] text-white py-2.5 px-4 border-b border-[#C9A84C]/30"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+    <div
+      role="region"
+      aria-label="Announcements"
+      style={style}
+      className="relative z-[55] flex min-h-9 items-center justify-center gap-2 px-10 py-2 text-center text-[13px] font-medium"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
-        <div className="flex-1 flex items-center justify-center">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentIndex}
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              transition={{ duration: 0.4, ease: 'easeOut' }}
-              className="text-xs sm:text-sm font-medium tracking-wide text-center"
-            >
-              {announcements[currentIndex]}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-        
-        <div className="flex items-center gap-2 ml-4">
-          <button
-            onClick={() => setIsPaused(!isPaused)}
-            className="p-1 hover:bg-white/10 rounded-full transition-colors"
-            aria-label={isPaused ? "Play" : "Pause"}
-          >
-            {isPaused ? <Play size={14} /> : <Pause size={14} />}
-          </button>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={prevSlide}
-              className="p-1 hover:bg-white/10 rounded-full transition-colors"
-              aria-label="Previous"
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <button
-              onClick={nextSlide}
-              className="p-1 hover:bg-white/10 rounded-full transition-colors"
-              aria-label="Next"
-            >
-              <ChevronRight size={14} />
-            </button>
-          </div>
-        </div>
-      </div>
+      {messages.length > 1 && (
+        <button type="button" aria-label="Previous announcement" onClick={() => setIndex((value) => (value - 1 + messages.length) % messages.length)} className="absolute left-2 flex h-8 w-8 items-center justify-center opacity-70 hover:opacity-100">
+          <ChevronLeft size={16} />
+        </button>
+      )}
+      <p aria-live="polite">
+        {current.link ? (
+          <Link href={current.link} className="underline-offset-4 hover:underline">{content}</Link>
+        ) : (
+          content
+        )}
+      </p>
+      {messages.length > 1 && (
+        <button type="button" aria-label="Next announcement" onClick={() => setIndex((value) => (value + 1) % messages.length)} className="absolute right-2 flex h-8 w-8 items-center justify-center opacity-70 hover:opacity-100">
+          <ChevronRight size={16} />
+        </button>
+      )}
     </div>
   )
 }

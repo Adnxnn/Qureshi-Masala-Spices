@@ -100,8 +100,15 @@ export async function POST(request: NextRequest) {
     const extension = EXTENSION_BY_MIME_TYPE[file.type]
     const dateFolder = new Date().toISOString().slice(0, 10)
 
+    // Keep uploads organised by use. Unknown values fall back to "recipes"
+    // so older upload forms keep working.
+    const requestedFolder = String(formData.get('folder') ?? '')
+    const folder = ['recipes', 'products', 'banners', 'media'].includes(requestedFolder)
+      ? requestedFolder
+      : 'recipes'
+
     const storagePath =
-      `recipes/${dateFolder}/${randomUUID()}.${extension}`
+      `${folder}/${dateFolder}/${randomUUID()}.${extension}`
 
     const fileBuffer = await file.arrayBuffer()
 

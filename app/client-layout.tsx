@@ -11,6 +11,8 @@ import type { User as UserType } from '@/types'
 import Header from '@/components/site/Header'
 import Footer from '@/components/site/Footer'
 import PreviewBar from '@/components/site/PreviewBar'
+import AnnouncementBar from '@/components/site/AnnouncementBar'
+import PromoPopup from '@/components/site/PromoPopup'
 import { SiteConfigProvider } from '@/lib/site-config-client'
 import type { ConfigValues } from '@/lib/config-registry'
 
@@ -48,6 +50,7 @@ export default function ClientLayout({
     <CartNotificationsProvider>
       <FavoritesFeedbackProvider>
       {preview && <PreviewBar />}
+      <AnnouncementBar />
       <Header user={user} />
 
       <main id="main-content" tabIndex={-1} className="customer-site min-h-screen w-full">
@@ -56,6 +59,7 @@ export default function ClientLayout({
 
       <PremiumCartNotification />
       <MinimumOrderUnlock />
+      <PromoPopup />
       <Footer />
       </FavoritesFeedbackProvider>
     </CartNotificationsProvider>

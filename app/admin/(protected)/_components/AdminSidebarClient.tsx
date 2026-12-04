@@ -15,6 +15,9 @@ import {
   Users,
   History,
   Search,
+  LayoutTemplate,
+  FileText,
+  Images,
   ExternalLink,
   Menu,
   X,
@@ -31,6 +34,9 @@ type AdminIconName =
   | 'site'
   | 'team'
   | 'activity'
+  | 'storefront'
+  | 'pages'
+  | 'media'
 
 interface AdminSidebarClientProps {
   navItems: {
@@ -54,6 +60,9 @@ const iconMap = {
   site: SlidersHorizontal,
   team: Users,
   activity: History,
+  storefront: LayoutTemplate,
+  pages: FileText,
+  media: Images,
 }
 
 export default function AdminSidebarClient({

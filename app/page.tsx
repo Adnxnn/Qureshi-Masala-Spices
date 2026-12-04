@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { Fragment } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, Clock3, Leaf, MessageCircle, Package, Utensils } from 'lucide-react'
 import { getProducts, getPublicRecipes } from '@/lib/actions'
 import HeroProductCarousel from '@/components/site/HeroProductCarousel'
@@ -12,7 +13,9 @@ import DealOfTheDay from '@/components/site/DealOfTheDay'
 import HomeProcess from '@/components/site/HomeProcess'
 import HomeReviews from '@/components/site/HomeReviews'
 import { getActiveDeal, getStoreSettings } from '@/lib/store-settings'
-import { getSiteConfig } from '@/lib/site-config-server'
+import { getSiteConfigs } from '@/lib/site-config-server'
+import BannerSlot from '@/components/site/BannerSlot'
+import type { HomepageSectionId } from '@/lib/config-registry'
 import { getPublishedReviews } from '@/lib/reviews'
 import { isBestSeller } from '@/lib/product-utils'
 
@@ -27,7 +30,7 @@ const categories = [
 
 export default async function HomePage() {
   const [products, recipes, settings, reviews] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings(), getPublishedReviews()])
-  const features = await getSiteConfig('features')
+  const { features, homepage_layout: layout, banners } = await getSiteConfigs()
   const available = products.filter(product => product.is_active && product.stock_qty > 0 && product.variants.length > 0)
   const bestsellers = available.filter(isBestSeller)
   const selection = (bestsellers.length > 0 ? bestsellers : available).slice(0, 4)
@@ -42,7 +45,10 @@ export default async function HomePage() {
     return [{ productName: product.name, productSlug: product.slug, productImage: product.image_url, packSize: product.variants?.[0]?.weight_grams ?? null, recipeId: recipe.id, recipeName: recipe.name, recipeSlug: recipe.slug, recipeImage: recipe.thumbnail_url, recipeTime: recipe.total_time }]
   })
 
-  return <div className={`${styles.storefront} ${styles.home}`}>
+  // Each homepage section, keyed by the id used in Admin → Storefront →
+  // Homepage sections, which controls order, visibility and devices.
+  const sections: Record<HomepageSectionId, React.ReactNode> = {
+    hero: <>
     <section className={styles.hero} aria-labelledby="home-title">
       <div className={styles.heroCopy}>
         <p className={styles.eyebrow}><span className={styles.smallRule} /> QMS</p>
@@ -58,46 +64,47 @@ export default async function HomePage() {
         href: `/product/${product.slug || product.name.toLowerCase().trim().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`,
       }))} />
     </section>
-
+    </>,
+    service_bar: <>
     <div className={styles.serviceBar} aria-label="The QMS experience">
       <div><span className={styles.serviceNumber}>01</span><Package size={19} /><span>Pick the pack that suits your kitchen</span></div>
       <div><span className={styles.serviceNumber}>02</span><Utensils size={19} /><span>Find a recipe for your next meal</span></div>
       <div><span className={styles.serviceNumber}>03</span><MessageCircle size={19} /><span>{prepaid ? 'Pay securely online' : 'Confirm personally on WhatsApp'}</span></div>
     </div>
-
-    {features.show_deal_section && deal && dealProduct && <DealOfTheDay product={dealProduct} deal={deal} />}
-
-    {features.show_spice_finder && <SpiceFinder />}
+    </>,
+    banners_top: <BannerSlot banners={banners.items} placement="home_top" />,
+    deal: deal && dealProduct ? <DealOfTheDay product={dealProduct} deal={deal} /> : null,
+    spice_finder: <SpiceFinder />,
+    collection: <>
     <section id="collection" className={styles.section}>
       <div className={styles.container}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>The collection</p><h2>A flavour for<br /><em>every kind of cook.</em></h2></div><p>Weeknight comfort. Weekend feasts. Find the spices that belong in your kitchen.</p></div>
         <div className={styles.categoryGrid}>{categories.map((category, index) => <Link key={category.category} href={`/shop?category=${category.category}`} className={styles.categoryCard}><span className={styles.categoryNumber}>0{index + 1}</span><div className={styles.categoryImage}><Image src={category.image} alt="" fill sizes="(max-width: 767px) 40vw, 20vw" /></div><div><h3>{category.name}</h3><p>{category.note}</p></div><ArrowUpRight className={styles.categoryArrow} size={20} aria-hidden="true" /></Link>)}</div>
       </div>
     </section>
-
-    {features.show_bestsellers_section && selection.length > 0 && <section className={styles.selectionSection}>
+    </>,
+    bestsellers: selection.length > 0 ? <section className={styles.selectionSection}>
       <div className={styles.container}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{bestsellers.length > 0 ? 'Bestsellers' : 'Meet your next kitchen staple'}</p><h2>{bestsellers.length > 0 ? <>Tried once,<br /><em>reordered forever.</em></> : <>Ready for <em>your table.</em></>}</h2></div><Link href="/shop" className={styles.textLink}>Shop the full collection <ArrowUpRight size={18} /></Link></div>
         <ProductGrid products={selection} />
       </div>
-    </section>}
-
-    <SpiceToSupper pairs={supperPairs} />
-
-    {features.show_process_section && <HomeProcess steps={settings.process_steps} />}
-
+    </section> : null,
+    banners_middle: <BannerSlot banners={banners.items} placement="home_middle" />,
+    spice_to_supper: <SpiceToSupper pairs={supperPairs} />,
+    process: <HomeProcess steps={settings.process_steps} />,
+    story: <>
     <section className={styles.storySection}>
       <div className={styles.storyVisual}><HomeStoryFilm /><span>Food connects us.</span><Link href="/our-story" className={styles.storyFilmLink}>Watch our story <ArrowUpRight size={16} /></Link></div>
       <div className={styles.storyCopy}><p className={styles.eyebrow}>More than a meal</p><h2>Some stories<br />are told<br /><em>through flavour.</em></h2><p>A familiar aroma. A recipe passed around the family. One more serving shared across the table. These are the moments that inspire QMS.</p><p>We believe the right blend is the beginning of a meal worth remembering.</p><Link href="/our-story" className={styles.outlineButton}>Meet QMS <ArrowUpRight size={18} /></Link></div>
     </section>
-
-    {features.show_reviews_section && <HomeReviews reviews={reviews} />}
-
-    {features.show_recipes && recipeSelection.length > 0 && <section className={styles.recipeSection} aria-labelledby="home-recipes-title"><div className={styles.container}>
+    </>,
+    reviews: <HomeReviews reviews={reviews} />,
+    recipes: features.show_recipes && recipeSelection.length > 0 ? <section className={styles.recipeSection} aria-labelledby="home-recipes-title"><div className={styles.container}>
       <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>From spice to supper</p><h2 id="home-recipes-title">The next thing<br /><em>worth making.</em></h2></div><Link href="/recipes" className={styles.textLink}>See every recipe <ArrowUpRight size={18} /></Link></div>
       <div className={styles.recipeGrid}>{recipeSelection.map((recipe, index) => { const image = recipe.thumbnail_url || recipe.recipe_products?.[0]?.products?.image_url; return <Link href={`/recipes/${recipe.slug}`} key={recipe.id} className={styles.recipeCard}><div className={styles.recipeImage}>{image ? <Image src={image} alt="" fill sizes="(max-width: 767px) 82vw, 32vw" /> : <Leaf size={55} aria-hidden="true" />}<span>0{index + 1} / COOK WITH CHARACTER</span></div><div className={styles.recipeInfo}><p>{recipe.cuisine_or_category || (recipe.is_vegetarian ? 'Vegetarian' : 'From our kitchen')}{recipe.total_time ? <> <span aria-hidden="true">·</span> <Clock3 size={13} /> {recipe.total_time} min</> : null}</p><h3>{recipe.name}</h3><span>Explore recipe <ArrowUpRight size={18} /></span></div></Link> })}</div>
-    </div></section>}
-
+    </div></section> : null,
+    banners_bottom: <BannerSlot banners={banners.items} placement="home_bottom" />,
+    closing: <>
     <section className={`${styles.section} ${styles.closingSection}`}>
       <div className={styles.container}>
         <div className={styles.closingIntro}><p className={styles.eyebrow}>Beyond the spice jar</p><h2>There&apos;s more to <em>the story.</em></h2><p>From the recipes we share to the shelves we join, discover the world behind the flavour.</p></div>
@@ -108,5 +115,16 @@ export default async function HomePage() {
         <div className={styles.howToOrder}><div><p className={styles.eyebrow}>Simple, personal ordering</p><h2>Your kitchen.<br /><em>Our next destination.</em></h2><Link href="/shop" className={styles.orderCta}>Find your flavour <ArrowRight size={18} /></Link></div><ol><li><span>01</span><div><h3>Find your flavour</h3><p>Choose your spices, pack sizes and quantities.</p></div></li><li><span>02</span><div><h3>Share your details</h3><p>Review your cart and enter your delivery address.</p></div></li><li><span>03</span><div>{prepaid ? <><h3>Pay securely</h3><p>Pay online with UPI, card or netbanking. We confirm and pack your order straight away.</p></> : <><h3>Connect on WhatsApp</h3><p>Submit your order and confirm delivery and payment with our team. No payment is collected on this website.</p></>}</div></li></ol></div>
       </div>
     </section>
+    </>,
+  }
+
+  return <div className={`${styles.storefront} ${styles.home}`}>
+    {layout.sections.filter((section) => section.visible).map((section) => {
+      const content = sections[section.id]
+      if (!content) return null
+      if (section.devices === 'desktop') return <div key={section.id} className="hidden md:contents">{content}</div>
+      if (section.devices === 'mobile') return <div key={section.id} className="contents md:hidden">{content}</div>
+      return <Fragment key={section.id}>{content}</Fragment>
+    })}
   </div>
 }
