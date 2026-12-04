@@ -8,6 +8,9 @@ export const dynamic = 'force-dynamic'
 const STATUS_STYLES: Record<OrderStatus, string> = {
   pending: 'bg-amber-500/15 text-amber-300',
   confirmed: 'bg-blue-500/15 text-blue-300',
+  packed: 'bg-cyan-500/15 text-cyan-300',
+  shipped: 'bg-purple-500/15 text-purple-300',
+  in_transit: 'bg-orange-500/15 text-orange-300',
   dispatched: 'bg-purple-500/15 text-purple-300',
   delivered: 'bg-green-500/15 text-green-300',
   cancelled: 'bg-red-500/15 text-red-300',
@@ -127,7 +130,7 @@ export default async function AdminDashboard() {
                     <span
                       className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${STATUS_STYLES[order.status]}`}
                     >
-                      {order.status}
+                      {order.status.replace('_', ' ')}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-xs text-white/40">
@@ -154,7 +157,7 @@ export default async function AdminDashboard() {
                 <span
                   className={`flex-shrink-0 rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider ${STATUS_STYLES[order.status]}`}
                 >
-                  {order.status}
+                  {order.status.replace('_', ' ')}
                 </span>
               </div>
 

@@ -7,6 +7,8 @@ import { createServerSupabaseClient } from './supabaseServer'
 import { calculateOrderTotal, MINIMUM_ORDER_AMOUNT } from './utils'
 import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
 import { sendOrderEmails } from './order-emails'
+import { applyEnabledWeights, getStoreSettings } from './store-settings'
+import { formatWeight } from './product-utils'
 
 // ============================================
 // ADMIN SUPABASE CLIENT (for orders bypassing RLS)
@@ -158,7 +160,8 @@ export async function getProducts(): Promise<Product[]> {
     .eq('is_active', true)
     .order('name')
   if (error) throw error
-  return data as Product[]
+  const { enabled_weights } = await getStoreSettings()
+  return applyEnabledWeights(data as Product[], enabled_weights)
 }
 
 export async function getProductBySlug(slug: string) {
@@ -169,7 +172,8 @@ export async function getProductBySlug(slug: string) {
     .eq('slug', slug)
     .single()
   if (error) throw error
-  return data
+  const { enabled_weights } = await getStoreSettings()
+  return applyEnabledWeights([data as Product], enabled_weights)[0] ?? null
 }
 
 // Admin functions (the rest live in lib/admin-actions.ts, which enforces admin access)
@@ -570,6 +574,23 @@ export async function placeOrder(
       return { success: false, error: 'Add some spices to your bag before ordering.' }
     }
 
+    const storeSettings = await getStoreSettings()
+    if (!storeSettings.accepting_orders) {
+      return {
+        success: false,
+        error: storeSettings.closed_message?.trim() || 'We are not taking orders right now. Please check back soon.',
+      }
+    }
+    const disabledItem = formData.items.find(
+      item => !storeSettings.enabled_weights.includes(item.variant?.weight_grams),
+    )
+    if (disabledItem) {
+      return {
+        success: false,
+        error: `${formatWeight(disabledItem.variant.weight_grams)} packs are not available right now. Please remove ${disabledItem.product.name} (${formatWeight(disabledItem.variant.weight_grams)}) from your bag.`,
+      }
+    }
+
     // Never use prices or product details supplied by the browser to decide eligibility.
     const productIds = Array.from(new Set(formData.items.map(item => item.product.id)))
     const { data: rawProducts, error: productsError } = await adminSupabase
@@ -599,7 +620,7 @@ export async function placeOrder(
     }
     const subtotal = rpcItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
     if (subtotal < MINIMUM_ORDER_AMOUNT) {
-      return { success: false, error: `Minimum order is Ã¢â€šÂ¹${MINIMUM_ORDER_AMOUNT}. Add Ã¢â€šÂ¹${Math.ceil(MINIMUM_ORDER_AMOUNT - subtotal)} more in spices to continue.` }
+      return { success: false, error: `Minimum order is ₹${MINIMUM_ORDER_AMOUNT}. Add ₹${Math.ceil(MINIMUM_ORDER_AMOUNT - subtotal)} more in spices to continue.` }
     }
 
     let verifiedPromoCode: PromoCode | null = null
@@ -627,7 +648,7 @@ export async function placeOrder(
     if (total < MINIMUM_ORDER_AMOUNT) {
       await releasePromoCodeRedemption(adminSupabase, redeemedUsageId)
       redeemedUsageId = null
-      return { success: false, error: `Minimum order is Ã¢â€šÂ¹${MINIMUM_ORDER_AMOUNT} after discounts. Add Ã¢â€šÂ¹${Math.ceil(MINIMUM_ORDER_AMOUNT - total)} more in spices to continue.` }
+      return { success: false, error: `Minimum order is ₹${MINIMUM_ORDER_AMOUNT} after discounts. Add ₹${Math.ceil(MINIMUM_ORDER_AMOUNT - total)} more in spices to continue.` }
     }
 
     // place_order is a single Postgres transaction: it inserts the order,
@@ -754,7 +775,22 @@ export async function getPublicRecipes() {
     .eq('is_published', true)
     .order('created_at', { ascending: false })
   if (error) throw error
-  return data
+  const { enabled_weights } = await getStoreSettings()
+  return (data ?? []).map((recipe: any) => filterRecipeProductWeights(recipe, enabled_weights))
+}
+
+function filterRecipeProductWeights<T extends { recipe_products?: any[] }>(recipe: T, enabledWeights: number[]): T {
+  if (!Array.isArray(recipe.recipe_products)) return recipe
+  return {
+    ...recipe,
+    recipe_products: recipe.recipe_products
+      .map((item: any) => {
+        if (!item.products) return item
+        const [product] = applyEnabledWeights([item.products], enabledWeights)
+        return product ? { ...item, products: product } : null
+      })
+      .filter(Boolean),
+  }
 }
 
 export async function getRecipeBySlug(slug: string) {
@@ -766,7 +802,8 @@ export async function getRecipeBySlug(slug: string) {
     .eq('is_published', true)
     .single()
   if (error) throw error
-  return data
+  const { enabled_weights } = await getStoreSettings()
+  return filterRecipeProductWeights(data as any, enabled_weights)
 }
 
 export async function getRelatedRecipes(currentRecipeSlug: string) {

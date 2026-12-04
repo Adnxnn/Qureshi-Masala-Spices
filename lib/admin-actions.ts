@@ -2,12 +2,16 @@
 
 import { revalidatePath } from 'next/cache'
 import { createServerSupabaseClient } from '@/lib/supabaseServer'
+import { getStoreSettings } from '@/lib/store-settings'
+import { isEmailableStatus, sendOrderStatusEmail } from '@/lib/order-emails'
+import { PACK_WEIGHTS } from '@/types'
 import type {
   OrderStatus,
   OrderWithItems,
   Product,
   Recipe,
   PromoCode,
+  StoreSettings,
 } from '@/types'
 
 const generateSlug = (name: string) =>
@@ -150,14 +154,22 @@ export async function adminGetOrders(search = ''): Promise<OrderWithItems[]> {
   return (data ?? []) as unknown as OrderWithItems[]
 }
 
+export type OrderStatusUpdateResult = {
+  status: OrderStatus
+  emailSent: boolean
+  emailAttempted: boolean
+}
+
 export async function adminUpdateOrderStatus(
   orderId: string,
   newStatus: OrderStatus,
-): Promise<void> {
+): Promise<OrderStatusUpdateResult> {
   const allowedStatuses: OrderStatus[] = [
     'pending',
     'confirmed',
-    'dispatched',
+    'packed',
+    'shipped',
+    'in_transit',
     'delivered',
     'cancelled',
   ]
@@ -167,18 +179,87 @@ export async function adminUpdateOrderStatus(
   }
 
   const supabase = await requireAdmin()
-  const { error } = await supabase
+  const { data: order, error } = await supabase
     .from('orders')
     .update({ status: newStatus })
     .eq('id', orderId)
+    .select('*, order_items(*)')
+    .single()
 
-  if (error) {
+  if (error || !order) {
     console.error('[adminUpdateOrderStatus]', error)
-    throw new Error(`Unable to update order status: ${error.message}`)
+    throw new Error(`Unable to update order status: ${error?.message ?? 'order not found'}`)
   }
 
   revalidatePath('/admin/orders')
+  revalidatePath('/admin')
   revalidatePath('/account')
+
+  // The status change is already saved; a failed email must not undo it.
+  let emailSent = false
+  const emailAttempted = isEmailableStatus(newStatus)
+  if (isEmailableStatus(newStatus)) {
+    try {
+      const { order_items, ...orderRow } = order as unknown as OrderWithItems
+      emailSent = await sendOrderStatusEmail({
+        order: orderRow,
+        items: order_items ?? [],
+        status: newStatus,
+      })
+    } catch (emailError) {
+      console.error('[adminUpdateOrderStatus] status email failed:', emailError)
+    }
+  }
+
+  return { status: newStatus, emailSent, emailAttempted }
+}
+
+// ============================================
+// STORE SETTINGS — SUPABASE
+// ============================================
+
+export async function adminGetStoreSettings(): Promise<StoreSettings> {
+  await requireAdmin()
+  return getStoreSettings()
+}
+
+export async function adminUpdateStoreSettings(
+  updates: Partial<StoreSettings>,
+): Promise<StoreSettings> {
+  const supabase = await requireAdmin()
+  const payload: Record<string, unknown> = { updated_at: new Date().toISOString() }
+
+  if (updates.accepting_orders !== undefined) {
+    payload.accepting_orders = Boolean(updates.accepting_orders)
+  }
+
+  if (updates.closed_message !== undefined) {
+    const message = (updates.closed_message ?? '').trim().slice(0, 500)
+    payload.closed_message = message || null
+  }
+
+  if (updates.enabled_weights !== undefined) {
+    const weights = Array.from(new Set(updates.enabled_weights.map(Number)))
+      .filter((weight) => (PACK_WEIGHTS as readonly number[]).includes(weight))
+      .sort((a, b) => a - b)
+    if (weights.length === 0) {
+      throw new Error('Keep at least one pack size switched on.')
+    }
+    payload.enabled_weights = weights
+  }
+
+  const { error } = await (supabase as any)
+    .from('store_settings')
+    .update(payload)
+    .eq('id', 1)
+
+  if (error) {
+    console.error('[adminUpdateStoreSettings]', error)
+    throw new Error(`Unable to save settings: ${error.message}`)
+  }
+
+  revalidatePath('/', 'layout')
+  return getStoreSettings()
 }
 
 // ============================================

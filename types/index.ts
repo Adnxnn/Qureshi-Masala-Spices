@@ -21,7 +21,23 @@ export type Product = {
   created_at: string
 }
 
-export type OrderStatus = 'pending' | 'confirmed' | 'dispatched' | 'delivered' | 'cancelled'
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'packed'
+  | 'shipped'
+  | 'in_transit'
+  | 'dispatched' // legacy status kept for older orders
+  | 'delivered'
+  | 'cancelled'
+
+export const PACK_WEIGHTS = [200, 500, 1000] as const
+
+export type StoreSettings = {
+  accepting_orders: boolean
+  closed_message: string | null
+  enabled_weights: number[]
+}
 
 export type Order = {
   id: string
@@ -296,6 +312,11 @@ export type Database = {
           customer_phone?: string | null;
         };
         Update: never;
+      },
+      store_settings: {
+        Row: StoreSettings & { id: number; updated_at: string };
+        Insert: Partial<StoreSettings> & { id?: number };
+        Update: Partial<StoreSettings> & { updated_at?: string };
       },
       orders: { Row: Omit<Order, 'items'>; Insert: Omit<Order, 'id' | 'created_at' | 'items'>; Update: Partial<Order> },
       order_items: { Row: OrderItem; Insert: Omit<OrderItem, 'id' | 'subtotal'>; Update: Partial<OrderItem> },

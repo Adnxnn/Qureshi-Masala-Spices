@@ -9,6 +9,7 @@ import {
   ShoppingBag,
   Tag,
   ChefHat,
+  Settings,
   ExternalLink,
   Menu,
   X,
@@ -20,6 +21,7 @@ type AdminIconName =
   | 'recipes'
   | 'orders'
   | 'promos'
+  | 'settings'
 
 interface AdminSidebarClientProps {
   navItems: {
@@ -35,6 +37,7 @@ const iconMap = {
   recipes: ChefHat,
   orders: ShoppingBag,
   promos: Tag,
+  settings: Settings,
 }
 
 export default function AdminSidebarClient({

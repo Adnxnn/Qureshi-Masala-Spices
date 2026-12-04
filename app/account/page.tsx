@@ -47,6 +47,9 @@ function getStatusColor(status: string) {
   const colors: Record<string, string> = {
     pending: 'border-yellow-400/20 bg-yellow-400/10 text-yellow-300',
     confirmed: 'border-blue-400/20 bg-blue-400/10 text-blue-300',
+    packed: 'border-cyan-400/20 bg-cyan-400/10 text-cyan-300',
+    shipped: 'border-purple-400/20 bg-purple-400/10 text-purple-300',
+    in_transit: 'border-orange-400/20 bg-orange-400/10 text-orange-300',
     dispatched: 'border-orange-400/20 bg-orange-400/10 text-orange-300',
     delivered: 'border-green-400/20 bg-green-400/10 text-green-300',
     cancelled: 'border-red-400/20 bg-red-400/10 text-red-300',
@@ -428,7 +431,7 @@ export default function AccountPage() {
                       </div>
                       <div className="col-span-2 flex items-start sm:col-span-1 sm:justify-end">
                         <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${getStatusColor(order.status)}`}>
-                          {order.status}
+                          {order.status.replace('_', ' ')}
                         </span>
                       </div>
                     </div>

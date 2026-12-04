@@ -1,6 +1,6 @@
 import 'server-only'
 
-import type { Database, PlaceOrderPayload } from '@/types'
+import type { Database, OrderItem, OrderStatus, PlaceOrderPayload } from '@/types'
 import { formatWeight } from './product-utils'
 
 type OrderEmailInput = {
@@ -160,6 +160,141 @@ function adminEmail({ order, formData }: OrderEmailInput, siteUrl: string) {
     html: emailShell(content),
     text: `New QMS order\n\nOrder #${orderLabel}\nCustomer: ${formData.customer_name}\nPhone: ${formData.customer_phone}\nEmail: ${formData.customer_email}\nDelivery: ${address}\nNotes: ${notes}\n\n${itemText(formData)}\n\nOrder total: ${formatCurrency(order.total_amount)}\n\n${adminUrl}`,
   }
+}
+
+// ============================================
+// ORDER STATUS UPDATE EMAILS
+// ============================================
+
+export type EmailableStatus = Exclude<OrderStatus, 'pending' | 'dispatched'>
+
+const STATUS_COPY: Record<EmailableStatus, { label: string; subject: string; heading: string; body: string }> = {
+  confirmed: {
+    label: 'Order confirmed',
+    subject: 'Your QMS order #{id} is confirmed',
+    heading: 'Your order is confirmed',
+    body: 'Good news! We have confirmed your order and will start preparing it shortly.',
+  },
+  packed: {
+    label: 'Order packed',
+    subject: 'Your QMS order #{id} is packed',
+    heading: 'Your order is packed',
+    body: 'Your spices are freshly packed and ready to leave our kitchen.',
+  },
+  shipped: {
+    label: 'Order shipped',
+    subject: 'Your QMS order #{id} has shipped',
+    heading: 'Your order has shipped',
+    body: 'Your order has been handed over for delivery.',
+  },
+  in_transit: {
+    label: 'In transit',
+    subject: 'Your QMS order #{id} is on its way',
+    heading: 'Your order is on its way',
+    body: 'Your order is in transit and will reach you soon.',
+  },
+  delivered: {
+    label: 'Delivered',
+    subject: 'Your QMS order #{id} has been delivered',
+    heading: 'Your order has been delivered',
+    body: 'Your order has been delivered. We hope you enjoy cooking with QMS!',
+  },
+  cancelled: {
+    label: 'Order cancelled',
+    subject: 'Your QMS order #{id} has been cancelled',
+    heading: 'Your order has been cancelled',
+    body: 'Your order has been cancelled. If you did not expect this, please reply to this email or message us on WhatsApp.',
+  },
+}
+
+const PROGRESS_STEPS: Array<{ status: EmailableStatus; label: string }> = [
+  { status: 'confirmed', label: 'Confirmed' },
+  { status: 'packed', label: 'Packed' },
+  { status: 'shipped', label: 'Shipped' },
+  { status: 'in_transit', label: 'In transit' },
+  { status: 'delivered', label: 'Delivered' },
+]
+
+export function isEmailableStatus(status: OrderStatus): status is EmailableStatus {
+  return status in STATUS_COPY
+}
+
+function progressTracker(status: EmailableStatus) {
+  if (status === 'cancelled') return ''
+  const currentIndex = PROGRESS_STEPS.findIndex((step) => step.status === status)
+  const cells = PROGRESS_STEPS.map((step, index) => {
+    const done = index <= currentIndex
+    return `<td style="padding:0 2px;text-align:center;">
+      <div style="height:6px;border-radius:3px;background:${done ? '#6b1a1a' : '#eee5d8'};"></div>
+      <div style="margin-top:6px;font-size:11px;color:${done ? '#6b1a1a' : '#a39686'};font-weight:${index === currentIndex ? 'bold' : 'normal'};">${step.label}</div>
+    </td>`
+  }).join('')
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px;"><tr>${cells}</tr></table>`
+}
+
+type StatusEmailInput = {
+  order: Database['public']['Tables']['orders']['Row']
+  items: OrderItem[]
+  status: EmailableStatus
+}
+
+export async function sendOrderStatusEmail({ order, items, status }: StatusEmailInput): Promise<boolean> {
+  const apiKey = process.env.RESEND_API_KEY?.trim()
+  const from = process.env.ORDER_FROM_EMAIL?.trim()
+  const replyTo = process.env.ORDER_REPLY_TO_EMAIL?.trim()
+  const to = order.customer_email?.trim()
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.qmsfoods.in'
+
+  if (!apiKey || !from || !replyTo || !to) {
+    console.error('[Order status email] RESEND_API_KEY, ORDER_FROM_EMAIL, ORDER_REPLY_TO_EMAIL and customer email must be configured')
+    return false
+  }
+
+  const copy = STATUS_COPY[status]
+  const orderLabel = shortOrderId(order.id)
+  const rows = items
+    .map((item) => `<tr>
+        <td style="padding:10px 0;border-bottom:1px solid #eee5d8;color:#2b2118;">
+          <strong>${escapeHtml(item.product_name)}</strong><br>
+          <span style="color:#76695d;font-size:13px;">${escapeHtml(formatWeight(item.variant_weight_grams))} × ${item.quantity}</span>
+        </td>
+        <td style="padding:10px 0;border-bottom:1px solid #eee5d8;text-align:right;color:#2b2118;white-space:nowrap;">${escapeHtml(formatCurrency(Number(item.unit_price) * Number(item.quantity)))}</td>
+      </tr>`)
+    .join('')
+  const address = [order.customer_address, order.customer_city, order.customer_pincode].filter(Boolean).join(', ')
+
+  const content = `
+    <div style="color:#c9a84c;font-size:12px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;">${escapeHtml(copy.label)}</div>
+    <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;margin:8px 0 12px;color:#6b1a1a;">${escapeHtml(copy.heading)}</h1>
+    <p style="margin:0 0 22px;color:#5d5146;line-height:1.7;">Hi ${escapeHtml(order.customer_name)}, ${escapeHtml(copy.body)}<br>Order <strong>#${escapeHtml(orderLabel)}</strong></p>
+    ${progressTracker(status)}
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #eee5d8;margin-bottom:18px;">${rows}</table>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#faf7f2;border:1px solid #eee5d8;border-radius:10px;margin:18px 0 24px;">
+      <tr>
+        <td style="padding:16px;color:#6b1a1a;font-weight:bold;">Order total</td>
+        <td style="padding:16px;text-align:right;color:#6b1a1a;font-size:20px;font-weight:bold;">${escapeHtml(formatCurrency(order.total_amount))}</td>
+      </tr>
+    </table>
+    <h2 style="font-size:16px;margin:0 0 8px;color:#2b2118;">Delivery address</h2>
+    <p style="margin:0 0 22px;color:#5d5146;line-height:1.7;">${escapeHtml(address)}</p>
+    <a href="${escapeHtml(`${siteUrl.replace(/\/$/, '')}/account`)}" style="display:inline-block;background:#6b1a1a;color:#ffffff;text-decoration:none;border-radius:8px;padding:12px 18px;font-weight:bold;">View my orders</a>`
+
+  const itemsText = items
+    .map((item) => `- ${item.product_name} (${formatWeight(item.variant_weight_grams)}) × ${item.quantity}`)
+    .join('\n')
+
+  return sendWithResend(
+    apiKey,
+    {
+      from,
+      to: [to],
+      reply_to: replyTo,
+      subject: copy.subject.replace('{id}', orderLabel),
+      html: emailShell(content),
+      text: `QMS\n\n${copy.heading}\n\nHi ${order.customer_name}, ${copy.body}\nOrder #${orderLabel}\n\n${itemsText}\n\nOrder total: ${formatCurrency(order.total_amount)}\nDelivery: ${address}\n\n${siteUrl}/account`,
+    },
+    order.id,
+  )
 }
 
 async function sendWithResend(apiKey: string, email: ResendEmail, orderId: string) {
