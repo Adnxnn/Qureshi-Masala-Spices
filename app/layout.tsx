@@ -4,7 +4,7 @@ import './globals.css'
 import ClientLayout from './client-layout'
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.qureshismasalaspices.com'),
+  metadataBase: new URL('https://www.qmsfoods.in'),
   title: { default: "QMS — Pure Flavour. Endless Taste.", template: "%s | QMS" },
   description: 'Small-batch masalas crafted in Bangalore. 100% natural, zero preservatives, bold flavours.',
   keywords: ['masala', 'spices', 'biryani masala', 'kebab masala', 'fish fry masala', 'Bangalore'],

@@ -29,9 +29,9 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
   const schema = {
     '@context': 'https://schema.org', '@type': 'Product', name: product.name,
     description: product.description,
-    image: product.image_url ? new URL(product.image_url, 'https://www.qureshismasalaspices.com').href : undefined,
+    image: product.image_url ? new URL(product.image_url, 'https://www.qmsfoods.in').href : undefined,
     brand: { '@type': 'Brand', name: "QMS" },
-    offers: offer ? { '@type': 'Offer', priceCurrency: 'INR', price: offer.price, availability: product.is_active && product.stock_qty > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: `https://www.qureshismasalaspices.com/product/${product.slug}` } : undefined,
+    offers: offer ? { '@type': 'Offer', priceCurrency: 'INR', price: offer.price, availability: product.is_active && product.stock_qty > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: `https://www.qmsfoods.in/product/${product.slug}` } : undefined,
   }
 
   return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} /><ProductDetailClient product={product} relatedRecipes={relatedRecipes} /></>

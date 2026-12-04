@@ -12,7 +12,7 @@ the default template.
 
 The reset email redirects to the existing `/auth/confirmed` URL used for email
 confirmation, which forwards a verified recovery session to `/forgot-password`.
-Ensure `https://www.qureshismasalaspices.com/auth/confirmed` is allowed in
+Ensure `https://www.qmsfoods.in/auth/confirmed` is allowed in
 Supabase **Authentication → URL Configuration → Redirect URLs**. If customers
 also use another domain, allow its exact `/auth/confirmed` URL as well.
 # Passwordless sign-in and phone accounts

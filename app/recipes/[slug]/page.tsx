@@ -22,7 +22,7 @@ export default async function RecipeDetailPage({ params }: { params: { slug: str
   const schema = {
     '@context': 'https://schema.org', '@type': 'Recipe', name: recipe.name,
     description: recipe.short_description,
-    image: recipe.thumbnail_url ? new URL(recipe.thumbnail_url, 'https://www.qureshismasalaspices.com').href : undefined,
+    image: recipe.thumbnail_url ? new URL(recipe.thumbnail_url, 'https://www.qmsfoods.in').href : undefined,
     recipeIngredient: recipe.ingredients?.map((item: { text: string }) => item.text),
     recipeInstructions: recipe.preparation_steps?.map((item: { text: string }) => ({ '@type': 'HowToStep', text: item.text })),
     prepTime: recipe.preparation_time ? `PT${recipe.preparation_time}M` : undefined,

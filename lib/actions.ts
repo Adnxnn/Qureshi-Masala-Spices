@@ -60,12 +60,12 @@ function normaliseEmail(email: string) {
 function getEmailConfirmationUrl() {
   const configuredSiteUrl =
     process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    'https://www.qureshismasalaspices.com'
+    'https://www.qmsfoods.in'
 
   try {
     return new URL('/auth/confirmed', configuredSiteUrl).toString()
   } catch {
-    return 'https://www.qureshismasalaspices.com/auth/confirmed'
+    return 'https://www.qmsfoods.in/auth/confirmed'
   }
 }
 
@@ -172,82 +172,23 @@ export async function getProductBySlug(slug: string) {
   return data
 }
 
-// Admin functions
-export async function adminGetProducts() {
-  const supabase = createServerSupabaseClient()
-  const { data, error } = await supabase
-    .from('products')
-    .select('*')
-    .order('created_at', { ascending: false })
-  if (error) throw new Error(error.message)
-  return data
-}
-
+// Admin functions (the rest live in lib/admin-actions.ts, which enforces admin access)
 export async function adminUpdateProductImage(productId: string, imageUrl: string) {
   const supabase = createServerSupabaseClient()
-  await supabase.from('products').update({ image_url: imageUrl }).eq('id', productId)
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('You must be signed in.')
+
+  const { data: profile } = await supabase
+    .from('users')
+    .select('is_admin')
+    .eq('id', user.id)
+    .single()
+  if (!profile?.is_admin) throw new Error('You are not authorised to perform this action.')
+
+  const { error } = await supabase.from('products').update({ image_url: imageUrl }).eq('id', productId)
+  if (error) throw new Error(error.message)
   revalidatePath('/admin/products')
   revalidatePath('/')
-}
-
-export async function adminUpsertProduct(formData: FormData) {
-  const id = formData.get('id') as string | null
-  const payload: Partial<Product> = {
-    name: formData.get('name') as string,
-    slug: generateSlug(formData.get('name') as string),
-    description: formData.get('description') as string,
-    short_description: formData.get('short_description') as string,
-    variants: JSON.parse(formData.get('variants') as string || '[]') as ProductVariant[],
-    stock_qty: parseInt(formData.get('stock_qty') as string),
-    category: formData.get('category') as Product['category'],
-    accent_color: formData.get('accent_color') as string,
-    tags: (formData.get('tags') as string).split(',').map(t => t.trim()),
-    badge: formData.get('badge') as string || null,
-    is_active: formData.get('is_active') === 'true',
-    image_url: formData.get('image_url') as string || ''
-  }
-
-  const supabase = createServerSupabaseClient()
-  if (id) {
-    await supabase.from('products').update(payload).eq('id', id)
-  } else {
-    await supabase.from('products').insert(payload)
-  }
-  revalidatePath('/admin/products')
-  revalidatePath('/')
-}
-
-export async function adminDeleteProduct(id: string) {
-  const supabase = createServerSupabaseClient()
-  await supabase.from('products').update({ is_active: false }).eq('id', id)
-  revalidatePath('/admin/products')
-}
-
-export async function adminUpdateStock(id: string, qty: number) {
-  const supabase = createServerSupabaseClient()
-  await supabase.from('products').update({ stock_qty: qty }).eq('id', id)
-  revalidatePath('/admin/products')
-}
-
-export async function adminUpdateProductVariants(id: string, variants: any[]) {
-  const supabase = createServerSupabaseClient()
-  await supabase.from('products').update({ variants }).eq('id', id)
-  revalidatePath('/admin/products')
-  revalidatePath('/')
-}
-
-export async function updateStockFromForm(formData: FormData) {
-  'use server'
-  const id = formData.get('id') as string
-  const qty = parseInt(formData.get('qty') as string)
-  await adminUpdateStock(id, qty)
-}
-
-export async function updateVariantsFromForm(formData: FormData) {
-  'use server'
-  const id = formData.get('id') as string
-  const variants = JSON.parse(formData.get('variants') as string)
-  await adminUpdateProductVariants(id, variants)
 }
 
 // ============================================
@@ -658,7 +599,7 @@ export async function placeOrder(
     }
     const subtotal = rpcItems.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
     if (subtotal < MINIMUM_ORDER_AMOUNT) {
-      return { success: false, error: `Minimum order is ₹${MINIMUM_ORDER_AMOUNT}. Add ₹${Math.ceil(MINIMUM_ORDER_AMOUNT - subtotal)} more in spices to continue.` }
+      return { success: false, error: `Minimum order is Ã¢â€šÂ¹${MINIMUM_ORDER_AMOUNT}. Add Ã¢â€šÂ¹${Math.ceil(MINIMUM_ORDER_AMOUNT - subtotal)} more in spices to continue.` }
     }
 
     let verifiedPromoCode: PromoCode | null = null
@@ -686,7 +627,7 @@ export async function placeOrder(
     if (total < MINIMUM_ORDER_AMOUNT) {
       await releasePromoCodeRedemption(adminSupabase, redeemedUsageId)
       redeemedUsageId = null
-      return { success: false, error: `Minimum order is ₹${MINIMUM_ORDER_AMOUNT} after discounts. Add ₹${Math.ceil(MINIMUM_ORDER_AMOUNT - total)} more in spices to continue.` }
+      return { success: false, error: `Minimum order is Ã¢â€šÂ¹${MINIMUM_ORDER_AMOUNT} after discounts. Add Ã¢â€šÂ¹${Math.ceil(MINIMUM_ORDER_AMOUNT - total)} more in spices to continue.` }
     }
 
     // place_order is a single Postgres transaction: it inserts the order,
@@ -801,29 +742,6 @@ export async function getUserOrders() {
   return data as OrderWithItems[]
 }
 
-export async function adminGetOrders(search?: string): Promise<OrderWithItems[]> {
-  const supabase = createServerSupabaseClient()
-  let query = supabase
-    .from('orders')
-    .select('*, order_items(*)')
-    .order('created_at', { ascending: false })
-
-  if (search) {
-    query = query.or(
-      `customer_name.ilike.%${search}%,customer_email.ilike.%${search}%,customer_phone.ilike.%${search}%,id.ilike.%${search}%`
-    )
-  }
-
-  const { data, error } = await query
-  if (error) throw new Error(error.message)
-  return data as OrderWithItems[]
-}
-
-export async function adminUpdateOrderStatus(orderId: string, status: string) {
-  const supabase = createServerSupabaseClient()
-  await supabase.from('orders').update({ status }).eq('id', orderId)
-  revalidatePath('/admin/orders')
-}
 
 // ============================================
 // RECIPES

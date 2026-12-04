@@ -198,7 +198,7 @@ export async function sendOrderEmails(input: OrderEmailInput): Promise<boolean> 
   const customerEmailAddress = input.formData.customer_email?.trim()
   const siteUrl =
     process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    'https://www.qureshismasalaspices.com'
+    'https://www.qmsfoods.in'
 
   if (
     !apiKey ||

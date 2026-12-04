@@ -41,3 +41,7 @@ yarn-error.log*
 
 # Local scripts (for development only)
 scripts/
+
+# Local state
+.order-counter.json
+.env*
