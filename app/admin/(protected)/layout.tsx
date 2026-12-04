@@ -19,6 +19,9 @@ type AdminIconName =
   | 'pages'
   | 'media'
   | 'categories'
+  | 'returns'
+  | 'reports'
+  | 'ordersettings'
 
 type AdminNavItem = {
   href: string
@@ -30,10 +33,13 @@ type AdminNavItem = {
 const NAV_ITEMS: AdminNavItem[] = [
   { href: '/admin', label: 'Dashboard', icon: 'dashboard', permission: 'dashboard' },
   { href: '/admin/orders', label: 'Orders', icon: 'orders', permission: 'orders' },
+  { href: '/admin/returns', label: 'Returns', icon: 'returns', permission: 'orders' },
+  { href: '/admin/reports', label: 'Reports', icon: 'reports', permission: 'orders' },
+  { href: '/admin/order-settings', label: 'Order Settings', icon: 'ordersettings', permission: 'site_config' },
   { href: '/admin/products', label: 'Products', icon: 'products', permission: 'products' },
   { href: '/admin/categories', label: 'Categories', icon: 'categories', permission: 'products' },
   { href: '/admin/recipes', label: 'Recipes', icon: 'recipes', permission: 'recipes' },
-  { href: '/admin/promo-codes', label: 'Promo Codes', icon: 'promos', permission: 'promos' },
+  { href: '/admin/promotions', label: 'Offers', icon: 'promos', permission: 'promos' },
   { href: '/admin/storefront', label: 'Storefront', icon: 'storefront', permission: 'site_config' },
   { href: '/admin/homepage', label: 'Deal & Reviews', icon: 'homepage', permission: 'homepage' },
   { href: '/admin/pages', label: 'Pages', icon: 'pages', permission: 'homepage' },

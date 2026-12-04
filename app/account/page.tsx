@@ -8,6 +8,8 @@ import toast from 'react-hot-toast'
 import { Check, LogOut, MapPin, PackageCheck, UserRound, XCircle } from 'lucide-react'
 import { getCurrentUser, getUserOrders, resumeOrderPayment, updateUserProfile } from '@/lib/actions'
 import { openCashfreeCheckout } from '@/lib/cashfree-client'
+import { getMyReturns, getReturnSettings, requestReturn, type OrderReturn } from '@/lib/return-actions'
+import { formatOrderNumber } from '@/lib/order-number'
 import { signOutEverywhere } from '@/components/site/AccountMenu'
 import type { OrderStatus, OrderWithItems, User } from '@/types'
 
@@ -99,6 +101,88 @@ function CompletePayment({ orderId }: { orderId: string }) {
   )
 }
 
+type ReturnSettings = Awaited<ReturnType<typeof getReturnSettings>>
+
+const RETURN_STATUS_TEXT: Record<OrderReturn['status'], string> = {
+  requested: 'Request received. We will reply within 2 working days.',
+  approved: 'Approved. We will contact you about sending the packs back.',
+  rejected: 'We could not accept this request. Please contact us if you have questions.',
+  received: 'We have received the packs back.',
+  refunded: 'Refunded.',
+  completed: 'Completed.',
+}
+
+// Invoice link, return/exchange status and the request form for one order.
+function OrderExtras({ order, returnSettings, returns, onRequested }: { order: OrderWithItems; returnSettings: ReturnSettings | null; returns: OrderReturn[]; onRequested: () => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [type, setType] = useState<'return' | 'exchange'>('return')
+  const [reason, setReason] = useState('')
+  const [quantities, setQuantities] = useState<Record<string, number>>({})
+  const [busy, setBusy] = useState(false)
+
+  const deliveredAt = order.delivered_at ? new Date(order.delivered_at).getTime() : null
+  const withinWindow = returnSettings && deliveredAt !== null && Date.now() - deliveredAt <= returnSettings.windowDays * 86_400_000
+  const openRequest = returns.find((item) => ['requested', 'approved', 'received'].includes(item.status))
+  const canRequest = returnSettings?.enabled && order.status === 'delivered' && withinWindow && !openRequest
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    const items = Object.entries(quantities).filter(([, quantity]) => quantity > 0).map(([order_item_id, quantity]) => ({ order_item_id, quantity }))
+    setBusy(true)
+    const result = await requestReturn({ orderId: order.id, type, reason, items })
+    setBusy(false)
+    if ('error' in result) { toast.error(result.error); return }
+    toast.success('Request sent. We will get back to you soon.')
+    setOpen(false)
+    await onRequested()
+  }
+
+  return (
+    <div className="mt-4 space-y-3">
+      <div className="flex flex-wrap gap-3 text-sm">
+        {order.status !== 'awaiting_payment' && <a href={`/invoice/${order.id}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-gold underline-offset-4 hover:underline">View invoice</a>}
+        {canRequest && !open && <button type="button" onClick={() => setOpen(true)} className="font-semibold text-gold underline-offset-4 hover:underline">Request a return{returnSettings?.allowExchange ? ' or exchange' : ''}</button>}
+      </div>
+      {returns.map((item) => (
+        <p key={item.id} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
+          <strong className="capitalize">{item.type}</strong>: {RETURN_STATUS_TEXT[item.status]}{item.refund_amount ? ` ${formatCurrency(Number(item.refund_amount))} refunded.` : ''}
+        </p>
+      ))}
+      {open && (
+        <form onSubmit={submit} className="space-y-3 rounded-xl border border-gold/25 bg-gold/5 p-4">
+          {returnSettings?.policy && <p className="text-xs leading-5 text-white/65">{returnSettings.policy}</p>}
+          {returnSettings?.allowExchange && (
+            <fieldset className="flex gap-4 text-sm text-white/85">
+              <legend className="sr-only">Return or exchange</legend>
+              <label className="flex items-center gap-2"><input type="radio" name={`type-${order.id}`} checked={type === 'return'} onChange={() => setType('return')} /> Return (refund)</label>
+              <label className="flex items-center gap-2"><input type="radio" name={`type-${order.id}`} checked={type === 'exchange'} onChange={() => setType('exchange')} /> Exchange</label>
+            </fieldset>
+          )}
+          <div className="space-y-2">
+            <p className="text-xs text-white/60">Which packs?</p>
+            {(order.order_items ?? []).map((item) => (
+              <label key={item.id} className="flex items-center justify-between gap-3 text-sm text-white/85">
+                <span>{item.product_name} ({formatWeight(item.variant_weight_grams)})</span>
+                <select aria-label={`How many ${item.product_name}`} className="royal-field w-20 px-2" value={quantities[item.id] ?? 0} onChange={(event) => setQuantities({ ...quantities, [item.id]: Number(event.target.value) })}>
+                  {Array.from({ length: item.quantity + 1 }, (_, count) => <option key={count} value={count}>{count}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+          <div>
+            <label htmlFor={`reason-${order.id}`} className="mb-1 block text-xs text-white/60">What went wrong?</label>
+            <textarea id={`reason-${order.id}`} rows={3} maxLength={1000} required className="royal-field px-3 py-2 text-sm" value={reason} onChange={(event) => setReason(event.target.value)} />
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy} className="royal-button disabled:opacity-60">{busy ? 'Sending…' : 'Send request'}</button>
+            <button type="button" onClick={() => setOpen(false)} className="royal-button-secondary">Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
 function OrderTracker({ status, paymentStatus, orderId }: { status: OrderStatus; paymentStatus?: string; orderId: string }) {
   if (status === 'awaiting_payment') return <CompletePayment orderId={orderId} />
   if (status === 'cancelled') {
@@ -151,6 +235,8 @@ export default function AccountPage() {
 function AccountContent() {
   const [user, setUser] = useState<User | null>(null)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
+  const [returnSettings, setReturnSettings] = useState<ReturnSettings | null>(null)
+  const [returns, setReturns] = useState<OrderReturn[]>([])
   const [loading, setLoading] = useState(true)
   const [signingOut, setSigningOut] = useState(false)
   const [activeTab, setActiveTab] = useState<AccountTab>('orders')
@@ -186,7 +272,8 @@ function AccountContent() {
           pincode: userData.pincode ?? '',
         })
 
-        const userOrders = await getUserOrders()
+        const [userOrders, settings, myReturns] = await Promise.all([getUserOrders(), getReturnSettings(), getMyReturns()])
+        if (!cancelled) { setReturnSettings(settings); setReturns(myReturns) }
         if (!cancelled) setOrders(userOrders)
       } catch (error) {
         console.error('[AccountPage] load failed', error)
@@ -333,13 +420,15 @@ function AccountContent() {
                   <article key={order.id} className="royal-panel p-5 sm:p-6">
                     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-mono text-sm text-gold">#{order.id.slice(0, 8).toUpperCase()}</p>
+                        <p className="font-mono text-sm text-gold">{formatOrderNumber(order)}</p>
                         <p className="mt-1 text-xs text-white/55">{formatDate(order.created_at)}</p>
                       </div>
                       <p className="font-display text-2xl text-cream">{formatCurrency(Number(order.total_amount))}</p>
                     </div>
 
                     <OrderTracker status={order.status} paymentStatus={order.payment_status} orderId={order.id} />
+
+                    <OrderExtras order={order} returnSettings={returnSettings} returns={returns.filter((item) => item.order_id === order.id)} onRequested={async () => setReturns(await getMyReturns())} />
 
                     <div className="mt-5 divide-y divide-white/10 border-t border-white/10">
                       {order.order_items?.map((item) => (

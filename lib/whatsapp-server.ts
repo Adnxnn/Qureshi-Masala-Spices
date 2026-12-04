@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { Database, PlaceOrderPayload } from '@/types'
 import { formatWeight } from './product-utils'
+import { formatOrderNumber } from './order-number'
 
 type NewOrderAlertInput = {
   order: Database['public']['Tables']['orders']['Row']
@@ -74,7 +75,7 @@ export async function sendNewOrderWhatsAppAlert({
     .join(', ')
 
   const bodyParameters = [
-    templateText(order.id, 64),
+    templateText(formatOrderNumber(order as any), 64),
     templateText(formData.customer_name, 80),
     templateText(formData.customer_phone, 32),
     templateText(deliveryAddress, 220),

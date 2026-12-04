@@ -115,6 +115,11 @@ export type Order = {
   total_amount: number
   notes?: string
   items: OrderItem[]
+  order_number?: number
+  admin_notes?: string | null
+  cancel_reason?: string | null
+  edited_at?: string | null
+  delivered_at?: string | null
   subtotal_amount?: number | null
   discount_amount?: number | null
   applied_promotions?: Array<{ id: string; name: string; code: string | null; amount: number }>

@@ -125,7 +125,11 @@ const ADMIN_PAGES: Array<{ label: string; href: string; keywords: string; permis
   { label: 'Orders', href: '/admin/orders', keywords: 'orders status refund payment', permission: 'orders' },
   { label: 'Products', href: '/admin/products', keywords: 'products stock price variants', permission: 'products' },
   { label: 'Recipes', href: '/admin/recipes', keywords: 'recipes cooking', permission: 'recipes' },
-  { label: 'Promo codes', href: '/admin/promo-codes', keywords: 'promo coupon discount code', permission: 'promos' },
+  { label: 'Offers', href: '/admin/promotions', keywords: 'offers promo coupon discount code bogo bundle campaign automatic', permission: 'promos' },
+  { label: 'Categories', href: '/admin/categories', keywords: 'categories subcategories shop filters', permission: 'products' },
+  { label: 'Reports', href: '/admin/reports', keywords: 'reports revenue sales analytics export', permission: 'orders' },
+  { label: 'Returns', href: '/admin/returns', keywords: 'returns exchanges refunds', permission: 'orders' },
+  { label: 'Order settings', href: '/admin/order-settings', keywords: 'order stages emails invoice gst returns policy auto confirm', permission: 'site_config' },
   { label: 'Homepage', href: '/admin/homepage', keywords: 'deal bestseller reviews process homepage', permission: 'homepage' },
   { label: 'Store settings', href: '/admin/settings', keywords: 'open closed pack sizes payments cashfree', permission: 'store_settings' },
   { label: 'Site settings', href: '/admin/site-settings', keywords: 'features switches minimum order whatsapp email contact business rules', permission: 'site_config' },
@@ -134,7 +138,7 @@ const ADMIN_PAGES: Array<{ label: string; href: string; keywords: string; permis
 ]
 
 export type SearchResults = {
-  orders: Array<{ id: string; customer_name: string; customer_phone: string; total_amount: number; status: string; created_at: string }>
+  orders: Array<{ id: string; order_number?: number; customer_name: string; customer_phone: string; total_amount: number; status: string; created_at: string }>
   products: Array<{ id: string; name: string; stock_qty: number; is_active: boolean }>
   customers: Array<{ id: string; full_name: string; email: string | null; phone: string }>
   pages: Array<{ label: string; href: string }>
@@ -154,13 +158,15 @@ export async function adminSearch(term: string): Promise<SearchResults> {
 
   const [orders, ordersById, products, customers] = await Promise.all([
     can(actor.role, 'orders')
-      ? db.from('orders').select('id, customer_name, customer_phone, total_amount, status, created_at')
+      ? db.from('orders').select('id, order_number, customer_name, customer_phone, total_amount, status, created_at')
           .or(`customer_name.ilike.${like},customer_email.ilike.${like},customer_phone.ilike.${like}`)
           .order('created_at', { ascending: false }).limit(8)
       : { data: [] },
-    can(actor.role, 'orders') && /^[0-9a-f-]{4,36}$/i.test(q)
-      ? db.rpc('admin_search_orders_by_id', { p_prefix: q.toLowerCase() })
-      : { data: [] },
+    can(actor.role, 'orders') && /^(?:qms-?)?\d{3,10}$/i.test(q)
+      ? db.from('orders').select('id, order_number, customer_name, customer_phone, total_amount, status, created_at').eq('order_number', Number(q.replace(/\D/g, ''))).limit(1)
+      : can(actor.role, 'orders') && /^[0-9a-f-]{4,36}$/i.test(q)
+        ? db.rpc('admin_search_orders_by_id', { p_prefix: q.toLowerCase() })
+        : { data: [] },
     can(actor.role, 'products')
       ? db.from('products').select('id, name, stock_qty, is_active').ilike('name', like).limit(8)
       : { data: [] },

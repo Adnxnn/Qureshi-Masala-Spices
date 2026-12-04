@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { adminSearch } from '@/lib/team-actions'
+import { formatOrderNumber } from '@/lib/order-number'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,8 +38,8 @@ export default async function AdminSearchPage({ searchParams }: { searchParams: 
       <Group title="Orders" empty={!results.orders.length}>
         {results.orders.map((order) => (
           <li key={order.id}>
-            <Link href={`/admin/orders?q=${encodeURIComponent(order.customer_phone || order.customer_name)}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-white/5">
-              <span><span className="font-mono text-gold">#{order.id.slice(0, 8).toUpperCase()}</span> <span className="text-white/85">{order.customer_name}</span> <span className="text-white/40">· {order.customer_phone}</span></span>
+            <Link href={`/admin/orders?q=${encodeURIComponent(order.order_number ? String(order.order_number) : order.customer_phone || order.customer_name)}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-white/5">
+              <span><span className="font-mono text-gold">{formatOrderNumber(order)}</span> <span className="text-white/85">{order.customer_name}</span> <span className="text-white/40">· {order.customer_phone}</span></span>
               <span className="text-xs text-white/50">₹{Number(order.total_amount).toLocaleString('en-IN')} · {order.status.replace('_', ' ')} · {new Date(order.created_at).toLocaleDateString('en-IN')}</span>
             </Link>
           </li>

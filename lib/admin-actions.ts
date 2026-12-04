@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { getStoreSettings } from '@/lib/store-settings'
 import { requireAdminContext } from '@/lib/admin-auth'
+import { getSiteConfig } from '@/lib/site-config-server'
+import { formatOrderNumber } from '@/lib/order-number'
 import { logActivity, type ActivityEntry, type AdminActor } from '@/lib/activity'
 import type { Permission } from '@/lib/permissions'
 import { createCashfreeRefund, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from '@/lib/cashfree'
@@ -143,9 +145,14 @@ export async function adminGetOrders(search = '', includeUnpaid = false): Promis
   }
 
   const safeSearch = search.trim().replace(/[,%()]/g, '')
-  if (safeSearch) {
+  // "QMS-1042" or "1042" finds one order by number; anything else searches
+  // name, email and phone.
+  const orderNumber = safeSearch.match(/^(?:qms-?)?(\d{3,10})$/i)?.[1]
+  if (orderNumber) {
+    query = query.eq('order_number', Number(orderNumber))
+  } else if (safeSearch) {
     query = query.or(
-      `customer_name.ilike.%${safeSearch}%,customer_email.ilike.%${safeSearch}%,customer_phone.ilike.%${safeSearch}%,id.ilike.%${safeSearch}%`,
+      `customer_name.ilike.%${safeSearch}%,customer_email.ilike.%${safeSearch}%,customer_phone.ilike.%${safeSearch}%`,
     )
   }
 
@@ -168,6 +175,7 @@ export type OrderStatusUpdateResult = {
 export async function adminUpdateOrderStatus(
   orderId: string,
   newStatus: OrderStatus,
+  options: { reason?: string } = {},
 ): Promise<OrderStatusUpdateResult> {
   const allowedStatuses: OrderStatus[] = [
     'pending',
@@ -184,35 +192,62 @@ export async function adminUpdateOrderStatus(
   }
 
   const supabase = await requireAdmin('orders')
-  // Orders still waiting for payment can't be moved along by hand.
-  const { data: order, error } = await supabase
-    .from('orders')
-    .update({ status: newStatus })
-    .eq('id', orderId)
-    .neq('status', 'awaiting_payment')
-    .select('*, order_items(*)')
-    .single()
+  const flow = await getSiteConfig('order_flow')
+  const stage = flow.steps.find((step) => step.id === newStatus)
+  if (stage && !stage.enabled) throw new Error(`The “${stage.label}” stage is switched off in Order Settings.`)
 
-  if (error || !order) {
-    console.error('[adminUpdateOrderStatus]', error)
-    throw new Error(`Unable to update order status: ${error?.message ?? 'order not found'}`)
+  const { data: current } = await supabase.from('orders').select('status').eq('id', orderId).maybeSingle()
+  if (!current) throw new Error('Order not found.')
+  if (current.status === 'awaiting_payment') throw new Error('This order is still waiting for payment.')
+  if (current.status === 'cancelled' && newStatus !== 'cancelled') throw new Error('Cancelled orders can’t be reopened, because their stock was already returned.')
+
+  let order: any
+  if (newStatus === 'cancelled') {
+    // Cancelling returns the stock and offer uses (once).
+    const { data, error } = await (createAdminSupabaseClient() as any).rpc('admin_cancel_order', { p_order_id: orderId, p_reason: options.reason ?? null })
+    if (error) {
+      throw new Error(error.message.includes('ORDER_ALREADY_SHIPPED') ? 'This order has already shipped. Create a return instead of cancelling.' : `Unable to cancel: ${error.message}`)
+    }
+    const { data: withItems } = await supabase.from('orders').select('*, order_items(*)').eq('id', orderId).single()
+    order = withItems ?? data
+  } else {
+    const { data, error } = await supabase
+      .from('orders')
+      .update(newStatus === 'delivered' ? ({ status: newStatus, delivered_at: new Date().toISOString() } as any) : { status: newStatus })
+      .eq('id', orderId)
+      .neq('status', 'awaiting_payment')
+      .select('*, order_items(*)')
+      .single()
+    if (error || !data) {
+      console.error('[adminUpdateOrderStatus]', error)
+      throw new Error(`Unable to update order status: ${error?.message ?? 'order not found'}`)
+    }
+    order = data
   }
 
   revalidatePath('/admin/orders')
   revalidatePath('/admin')
   revalidatePath('/account')
-  await record(supabase, { action: 'update_status', entityType: 'order', entityId: orderId, summary: `Marked order #${orderId.slice(0, 8).toUpperCase()} as ${newStatus.replace('_', ' ')}`, after: { status: newStatus } })
+  await record(supabase, {
+    action: 'update_status',
+    entityType: 'order',
+    entityId: orderId,
+    summary: `Marked order ${formatOrderNumber(order)} as ${stage?.label ?? newStatus.replace('_', ' ')}${newStatus === 'cancelled' && options.reason ? ` (reason: ${options.reason})` : ''}${newStatus === 'cancelled' ? '; stock returned' : ''}`,
+    before: { status: current.status },
+    after: { status: newStatus },
+  })
 
   // The status change is already saved; a failed email must not undo it.
   let emailSent = false
-  const emailAttempted = isEmailableStatus(newStatus)
-  if (isEmailableStatus(newStatus)) {
+  const emailAttempted = isEmailableStatus(newStatus) && stage?.send_email !== false
+  if (isEmailableStatus(newStatus) && emailAttempted) {
     try {
       const { order_items, ...orderRow } = order as unknown as OrderWithItems
       emailSent = await sendOrderStatusEmail({
         order: orderRow,
         items: order_items ?? [],
         status: newStatus,
+        stage: stage ? { label: stage.label, email_message: stage.email_message } : undefined,
       })
     } catch (emailError) {
       console.error('[adminUpdateOrderStatus] status email failed:', emailError)

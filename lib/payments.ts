@@ -1,7 +1,8 @@
 import 'server-only'
 
 import { getCashfreeOrder, getCashfreePayments } from './cashfree'
-import { sendOrderEmails } from './order-emails'
+import { sendOrderEmails, sendOrderStatusEmail } from './order-emails'
+import { getSiteConfig } from './site-config-server'
 import { createAdminSupabaseClient } from './supabaseAdmin'
 import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
 import type { OrderStatus, OrderWithItems, PaymentStatus, PlaceOrderPayload } from '@/types'
@@ -87,10 +88,13 @@ export async function syncOrderPayment(orderId: string): Promise<PaymentSyncResu
     }
 
     const wasAwaiting = order.status === 'awaiting_payment'
+    const flow = await getSiteConfig('order_flow')
+    const confirmStage = flow.steps.find((step) => step.id === 'confirmed')
+    const autoConfirm = flow.auto_confirm_paid && confirmStage?.enabled !== false
     const { data: updated, error } = await (supabase as any)
       .from('orders')
       .update({
-        status: wasAwaiting ? 'pending' : order.status,
+        status: wasAwaiting ? (autoConfirm ? 'confirmed' : 'pending') : order.status,
         payment_status: 'paid',
         payment_provider: 'cashfree',
         cf_payment_id: success ? String(success.cf_payment_id) : null,
@@ -107,6 +111,10 @@ export async function syncOrderPayment(orderId: string): Promise<PaymentSyncResu
 
     if (updated && wasAwaiting) {
       await sendNewOrderNotifications(updated as OrderWithItems)
+      if (autoConfirm && confirmStage?.send_email !== false) {
+        const { order_items, ...row } = updated as OrderWithItems
+        await sendOrderStatusEmail({ order: row as any, items: order_items ?? [], status: 'confirmed', stage: confirmStage }).catch((error) => console.error('[payments] confirmation email failed:', error))
+      }
     } else if (updated) {
       // Paid after the order had already expired and been cancelled.
       // Stock was returned, so the admin must refund it.

@@ -6,7 +6,7 @@ import { createServerSupabaseClient } from './supabaseServer'
 import { calculateOrderTotal } from './utils'
 import { getSiteConfig } from './site-config-server'
 import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
-import { sendOrderEmails } from './order-emails'
+import { sendOrderEmails, sendOrderStatusEmail } from './order-emails'
 import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
@@ -780,10 +780,19 @@ export async function placeOrder(
         console.error('[placeOrder] Post-order notification failed:', result.reason)
       }
     }
+    // Optional: confirm pay-later orders straight away (Order Settings).
+    const flow = await getSiteConfig('order_flow')
+    const confirmStage = flow.steps.find(step => step.id === 'confirmed')
+    if (flow.auto_confirm_pay_later && confirmStage?.enabled !== false) {
+      const { data: confirmed } = await (adminSupabase as any).from('orders').update({ status: 'confirmed' }).eq('id', order.id).eq('status', 'pending').select('*, order_items(*)').maybeSingle()
+      if (confirmed && confirmStage?.send_email !== false) {
+        const { order_items, ...row } = confirmed
+        await sendOrderStatusEmail({ order: row, items: order_items ?? [], status: 'confirmed', stage: confirmStage }).catch(error => console.error('[placeOrder] confirmation email failed:', error))
+      }
+    }
     revalidatePath('/admin/orders')
     revalidatePath('/admin/products')
     revalidatePath('/shop')
-    revalidatePath('/admin/promo-codes')
     revalidatePath('/account')
     return { success: true, order }
   } catch (err) {

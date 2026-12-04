@@ -5,6 +5,7 @@ import { adminGetPendingApprovals } from '@/lib/config-actions'
 import { adminGetPendingPageApprovals } from '@/lib/page-actions'
 import { requireAdminContext } from '@/lib/admin-auth'
 import { can } from '@/lib/permissions'
+import { formatOrderNumber } from '@/lib/order-number'
 import type { OrderStatus } from '@/types'
 
 export const dynamic = 'force-dynamic'
@@ -150,7 +151,7 @@ export default async function AdminDashboard() {
                   className="border-b border-white/5 transition-colors last:border-0 hover:bg-white/[0.02]"
                 >
                   <td className="px-4 py-3 font-mono text-xs text-gold">
-                    {order.id.slice(0, 8).toUpperCase()}
+                    {formatOrderNumber(order)}
                   </td>
                   <td className="px-4 py-3 text-white/75">
                     {order.customer_name}
@@ -183,7 +184,7 @@ export default async function AdminDashboard() {
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-mono text-[11px] text-gold">
-                    #{order.id.slice(0, 8).toUpperCase()}
+                    {formatOrderNumber(order)}
                   </div>
                   <div className="mt-1 truncate text-sm font-medium text-white">
                     {order.customer_name}

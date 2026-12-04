@@ -123,7 +123,8 @@ export function ListEditor({ field, value, errors, onChange }: { field: ListFiel
   const items = (Array.isArray(value) ? value : []) as Record<string, unknown>[]
   const [open, setOpen] = useState<number | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
-  const compact = field.fixedItems
+  // Fixed lists whose fields are only switches/dropdowns show on one line.
+  const compact = field.fixedItems && field.itemFields.slice(1).every((itemField) => itemField.type === 'boolean' || itemField.type === 'select')
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= items.length || from === to) return
@@ -146,7 +147,7 @@ export function ListEditor({ field, value, errors, onChange }: { field: ListFiel
           return (
             <li
               key={index}
-              draggable
+              draggable={!field.noReorder}
               onDragStart={() => setDragIndex(index)}
               onDragOver={(event) => event.preventDefault()}
               onDrop={() => { if (dragIndex !== null) move(dragIndex, index); setDragIndex(null) }}
@@ -177,8 +178,8 @@ export function ListEditor({ field, value, errors, onChange }: { field: ListFiel
                     <ChevronDown size={14} className={`ml-auto shrink-0 text-white/40 transition-transform ${open === index ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </button>
                 )}
-                <button type="button" aria-label={`Move ${title} up`} disabled={index === 0} onClick={() => move(index, index - 1)} className="flex h-9 w-9 items-center justify-center text-white/45 hover:text-white disabled:opacity-25"><ArrowUp size={15} /></button>
-                <button type="button" aria-label={`Move ${title} down`} disabled={index === items.length - 1} onClick={() => move(index, index + 1)} className="flex h-9 w-9 items-center justify-center text-white/45 hover:text-white disabled:opacity-25"><ArrowDown size={15} /></button>
+                {!field.noReorder && <><button type="button" aria-label={`Move ${title} up`} disabled={index === 0} onClick={() => move(index, index - 1)} className="flex h-9 w-9 items-center justify-center text-white/45 hover:text-white disabled:opacity-25"><ArrowUp size={15} /></button>
+                <button type="button" aria-label={`Move ${title} down`} disabled={index === items.length - 1} onClick={() => move(index, index + 1)} className="flex h-9 w-9 items-center justify-center text-white/45 hover:text-white disabled:opacity-25"><ArrowDown size={15} /></button></>}
                 {!field.fixedItems && (
                   <button type="button" aria-label={`Remove ${title}`} onClick={() => { onChange(items.filter((_, i) => i !== index)); setOpen(null) }} className="flex h-9 w-9 items-center justify-center text-white/40 hover:text-red-300"><Trash2 size={15} /></button>
                 )}

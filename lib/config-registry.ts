@@ -24,6 +24,7 @@ export type ListField = BaseField & {
   // Lists with fixed items (e.g. homepage sections) can be reordered and
   // edited but not added to or removed from.
   fixedItems?: boolean
+  noReorder?: boolean
 }
 
 export type ConfigField = ScalarField | ListField
@@ -32,7 +33,7 @@ export type ConfigGroup = {
   key: string
   label: string
   description: string
-  section: 'storefront' | 'business'
+  section: 'storefront' | 'business' | 'orders'
   fields: readonly ConfigField[]
   defaults: Record<string, unknown>
 }
@@ -56,6 +57,15 @@ export const HOMEPAGE_SECTIONS = [
 ] as const
 
 export type HomepageSectionId = (typeof HOMEPAGE_SECTIONS)[number]['value']
+
+export const ORDER_STAGES = [
+  { value: 'confirmed', label: 'Confirmed' },
+  { value: 'packed', label: 'Packed' },
+  { value: 'shipped', label: 'Shipped' },
+  { value: 'in_transit', label: 'In transit' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'cancelled', label: 'Cancelled' },
+] as const
 
 const DEVICE_OPTIONS = [
   { value: 'all', label: 'Desktop and mobile' },
@@ -245,6 +255,87 @@ export const CONFIG_GROUPS = [
     },
   },
   {
+    key: 'order_flow',
+    label: 'Order stages & emails',
+    description: 'Rename stages, switch stages off, choose which ones email the customer, and auto-confirm orders.',
+    section: 'orders',
+    fields: [
+      { name: 'auto_confirm_paid', label: 'Auto-confirm orders when online payment succeeds', type: 'boolean', help: 'Paid orders go straight to “Confirmed” and the customer gets the confirmation email.' },
+      { name: 'auto_confirm_pay_later', label: 'Auto-confirm orders placed without online payment', type: 'boolean' },
+      {
+        name: 'steps',
+        label: 'Stages',
+        type: 'list',
+        itemLabel: 'stage',
+        maxItems: ORDER_STAGES.length,
+        fixedItems: true,
+        noReorder: true,
+        itemFields: [
+          { name: 'id', label: 'Stage', type: 'select', options: ORDER_STAGES },
+          { name: 'enabled', label: 'Use this stage', type: 'boolean' },
+          { name: 'label', label: 'Name shown to you and customers', type: 'text', maxLength: 30, required: true },
+          { name: 'send_email', label: 'Email the customer at this stage', type: 'boolean' },
+          { name: 'email_message', label: 'Email message', type: 'textarea', maxLength: 400 },
+        ],
+      },
+    ],
+    defaults: {
+      auto_confirm_paid: false,
+      auto_confirm_pay_later: false,
+      steps: [
+        { id: 'confirmed', enabled: true, label: 'Confirmed', send_email: true, email_message: 'Good news! We have confirmed your order and will start preparing it shortly.' },
+        { id: 'packed', enabled: true, label: 'Packed', send_email: true, email_message: 'Your spices are freshly packed and ready to leave our kitchen.' },
+        { id: 'shipped', enabled: true, label: 'Shipped', send_email: true, email_message: 'Your order has been handed over for delivery.' },
+        { id: 'in_transit', enabled: true, label: 'In transit', send_email: true, email_message: 'Your order is in transit and will reach you soon.' },
+        { id: 'delivered', enabled: true, label: 'Delivered', send_email: true, email_message: 'Your order has been delivered. We hope you enjoy cooking with QMS!' },
+        { id: 'cancelled', enabled: true, label: 'Cancelled', send_email: true, email_message: 'Your order has been cancelled. If you did not expect this, please reply to this email or message us on WhatsApp.' },
+      ],
+    },
+  },
+  {
+    key: 'invoice',
+    label: 'Invoice details',
+    description: 'Business details printed on every invoice.',
+    section: 'orders',
+    fields: [
+      { name: 'legal_name', label: 'Business name', type: 'text', maxLength: 120, required: true },
+      { name: 'address', label: 'Business address', type: 'textarea', maxLength: 300 },
+      { name: 'gstin', label: 'GSTIN (optional)', type: 'text', maxLength: 20 },
+      { name: 'fssai', label: 'FSSAI licence no. (optional)', type: 'text', maxLength: 20 },
+      { name: 'phone', label: 'Phone on invoice', type: 'text', maxLength: 20 },
+      { name: 'email', label: 'Email on invoice', type: 'email', maxLength: 120 },
+      { name: 'tax_note', label: 'Tax note', type: 'text', maxLength: 160, help: 'For example “Prices include all applicable taxes.” Check the correct wording with your accountant.' },
+      { name: 'footer_note', label: 'Thank-you note', type: 'text', maxLength: 200 },
+    ],
+    defaults: {
+      legal_name: "Qureshi's Masala & Spices",
+      address: 'Kodagu, Karnataka',
+      gstin: '',
+      fssai: '',
+      phone: '',
+      email: 'Connect@qureshismasalaspices.com',
+      tax_note: 'Prices include all applicable taxes.',
+      footer_note: 'Thank you for cooking with QMS.',
+    },
+  },
+  {
+    key: 'returns',
+    label: 'Returns & exchanges',
+    description: 'Let customers request a return or exchange from their account.',
+    section: 'orders',
+    fields: [
+      { name: 'enabled', label: 'Customers can request returns or exchanges', type: 'boolean' },
+      { name: 'allow_exchange', label: 'Offer exchanges as well as returns', type: 'boolean' },
+      { name: 'window_days', label: 'Days after delivery to request', type: 'number', min: 1, max: 90, step: 1 },
+      { name: 'policy', label: 'Policy shown on the request form', type: 'textarea', maxLength: 800 },
+    ],
+    defaults: {
+      enabled: false,
+      allow_exchange: true,
+      window_days: 7,
+      policy: 'Tell us what went wrong and we will get back to you within 2 working days. Opened food products can only be returned if they arrived damaged or incorrect.',
+    },
+  },  {
     key: 'features',
     label: 'Feature switches',
     description: 'Turn site-wide features on or off. Homepage sections are managed in “Homepage sections”.',
@@ -293,7 +384,12 @@ export type BannerItem = {
   ends_at: string
 }
 
+export type OrderStage = { id: (typeof ORDER_STAGES)[number]['value']; enabled: boolean; label: string; send_email: boolean; email_message: string }
+
 export type ConfigValues = {
+  order_flow: { auto_confirm_paid: boolean; auto_confirm_pay_later: boolean; steps: OrderStage[] }
+  invoice: { legal_name: string; address: string; gstin: string; fssai: string; phone: string; email: string; tax_note: string; footer_note: string }
+  returns: { enabled: boolean; allow_exchange: boolean; window_days: number; policy: string }
   homepage_layout: { sections: HomepageSectionConfig[] }
   announcement: { enabled: boolean; messages: Array<{ text: string; link: string }>; countdown_ends_at: string; background: string; text_color: string; starts_at: string; ends_at: string }
   banners: { items: BannerItem[] }

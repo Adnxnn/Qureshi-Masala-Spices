@@ -19,6 +19,9 @@ import {
   FileText,
   Images,
   FolderTree,
+  Undo2,
+  BarChart3,
+  ClipboardList,
   ExternalLink,
   Menu,
   X,
@@ -39,6 +42,9 @@ type AdminIconName =
   | 'pages'
   | 'media'
   | 'categories'
+  | 'returns'
+  | 'reports'
+  | 'ordersettings'
 
 interface AdminSidebarClientProps {
   navItems: {
@@ -66,6 +72,9 @@ const iconMap = {
   pages: FileText,
   media: Images,
   categories: FolderTree,
+  returns: Undo2,
+  reports: BarChart3,
+  ordersettings: ClipboardList,
 }
 
 export default function AdminSidebarClient({

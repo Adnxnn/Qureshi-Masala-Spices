@@ -15,6 +15,7 @@ type CartPreview = Awaited<ReturnType<typeof previewCartTotals>>;
 const cartLines = (items: CartItem[]) => items.map(item => ({ product_id: item.product.id, weight_grams: item.variant.weight_grams, quantity: item.quantity }));
 import { useSiteConfig } from "@/lib/site-config-client";
 import { quantityInCart, variantStock } from "@/lib/stock";
+import { formatOrderNumber } from "@/lib/order-number";
 import type { CartItem, PlaceOrderPayload, User } from "@/types";
 import type { AppliedCoupon } from "@/lib/cart";
 import styles from "./OrderPage.module.css";
@@ -79,7 +80,7 @@ function OrderSuccess({ orderId, orderItems, orderTotals, openWhatsApp }: {
       <span className={styles.successIcon}><CheckCircle2 size={38} /></span>
       <p className={styles.kicker}>ORDER REQUEST RECEIVED</p>
       <h1>Thank you.<br /><em>Your table awaits.</em></h1>
-      <p className={styles.successLead}>Your request has been saved as <strong>#{orderId}</strong>. Continue to WhatsApp so our team can confirm availability, delivery charge and timing before you pay.</p>
+      <p className={styles.successLead}>Your request has been saved as <strong>{orderId}</strong>. Continue to WhatsApp so our team can confirm availability, delivery charge and timing before you pay.</p>
       <div className={styles.successItems}>{orderItems.map(item => <div key={`${item.product.id}-${item.variant.weight_grams}`}><span>{item.product.name} · {formatWeight(item.variant.weight_grams)} × {item.quantity}</span><strong>{money(item.variant.price * item.quantity)}</strong></div>)}</div>
       <div className={styles.successTotal}><span>Product total · delivery extra</span><strong>{money(orderTotals?.total ?? 0)}</strong></div>
       <button type="button" className={styles.submit} onClick={openWhatsApp}><MessageCircle size={19} /> Continue to WhatsApp <ArrowRight size={18} /></button>
@@ -364,7 +365,7 @@ Please confirm this order.`,
         return;
       }
 
-      const generatedOrderId = String(result.order.id);
+      const generatedOrderId = formatOrderNumber(result.order);
       const confirmedTotal = Number(result.order.total_amount);
       const confirmedTotals: OrderTotals = {
         subtotal: currentSubtotal,

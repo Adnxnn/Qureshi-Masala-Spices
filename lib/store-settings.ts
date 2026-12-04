@@ -107,8 +107,9 @@ export function applyEnabledWeights<T extends Pick<Product, 'variants'>>(
   return products
     .map((product) => ({
       ...product,
+      // Only the standard sizes have on/off switches; custom sizes always show.
       variants: (product.variants ?? []).filter((variant) =>
-        enabledWeights.includes(variant.weight_grams),
+        !(PACK_WEIGHTS as readonly number[]).includes(variant.weight_grams) || enabledWeights.includes(variant.weight_grams),
       ),
     }))
     .filter((product) => product.variants.length > 0)

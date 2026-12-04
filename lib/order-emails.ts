@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { Database, OrderItem, OrderStatus, PlaceOrderPayload } from '@/types'
 import { formatWeight } from './product-utils'
+import { formatOrderNumber } from './order-number'
 
 type OrderEmailInput = {
   order: Database['public']['Tables']['orders']['Row']
@@ -39,8 +40,9 @@ function formatCurrency(value: number | string) {
   }).format(Number.isFinite(amount) ? amount : 0)
 }
 
-function shortOrderId(orderId: string) {
-  return orderId.slice(0, 8).toUpperCase()
+// "QMS-1042" (or the short id for very old orders).
+function shortOrderId(order: { id: string; order_number?: number | string | null }) {
+  return formatOrderNumber(order).replace(/^#/, '')
 }
 
 function deliveryAddress(formData: PlaceOrderPayload) {
@@ -103,12 +105,12 @@ function emailShell(content: string) {
 }
 
 function customerEmail({ order, formData }: OrderEmailInput, siteUrl: string) {
-  const orderLabel = shortOrderId(order.id)
+  const orderLabel = shortOrderId(order)
   const address = deliveryAddress(formData)
   const content = `
     <div style="color:#c9a84c;font-size:12px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;">Order received</div>
     <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.2;margin:8px 0 12px;color:#6b1a1a;">Thank you, ${escapeHtml(formData.customer_name)}.</h1>
-    <p style="margin:0 0 22px;color:#5d5146;line-height:1.7;">We have received your order <strong>#${escapeHtml(orderLabel)}</strong>. We will contact you to confirm it and arrange delivery.</p>
+    <p style="margin:0 0 22px;color:#5d5146;line-height:1.7;">We have received your order <strong>${escapeHtml(orderLabel)}</strong>. We will contact you to confirm it and arrange delivery.</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #eee5d8;margin-bottom:18px;">${itemRows(formData)}</table>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#faf7f2;border:1px solid #eee5d8;border-radius:10px;margin:18px 0 24px;">
       <tr>
@@ -121,20 +123,20 @@ function customerEmail({ order, formData }: OrderEmailInput, siteUrl: string) {
     <a href="${escapeHtml(siteUrl)}" style="display:inline-block;background:#6b1a1a;color:#ffffff;text-decoration:none;border-radius:8px;padding:12px 18px;font-weight:bold;">Visit our website</a>`
 
   return {
-    subject: `We received your QMS order #${orderLabel}`,
+    subject: `We received your QMS order ${orderLabel}`,
     html: emailShell(content),
-    text: `QMS\n\nThank you, ${formData.customer_name}.\n\nWe received order #${orderLabel}. We will contact you to confirm it and arrange delivery.\n\n${itemText(formData)}\n\nOrder total: ${formatCurrency(order.total_amount)}\nDelivery: ${address}\nPhone: ${formData.customer_phone}\n\n${siteUrl}`,
+    text: `QMS\n\nThank you, ${formData.customer_name}.\n\nWe received order ${orderLabel}. We will contact you to confirm it and arrange delivery.\n\n${itemText(formData)}\n\nOrder total: ${formatCurrency(order.total_amount)}\nDelivery: ${address}\nPhone: ${formData.customer_phone}\n\n${siteUrl}`,
   }
 }
 
 function adminEmail({ order, formData }: OrderEmailInput, siteUrl: string) {
-  const orderLabel = shortOrderId(order.id)
+  const orderLabel = shortOrderId(order)
   const address = deliveryAddress(formData)
   const notes = formData.notes?.trim() || 'None'
   const adminUrl = `${siteUrl.replace(/\/$/, '')}/admin/orders`
   const content = `
     <div style="color:#c9a84c;font-size:12px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;">New website order</div>
-    <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.2;margin:8px 0 12px;color:#6b1a1a;">Order #${escapeHtml(orderLabel)}</h1>
+    <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.2;margin:8px 0 12px;color:#6b1a1a;">Order ${escapeHtml(orderLabel)}</h1>
     <p style="margin:0 0 22px;color:#5d5146;line-height:1.7;">A new order has been stored successfully and is awaiting confirmation.</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #eee5d8;margin-bottom:18px;">${itemRows(formData)}</table>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#faf7f2;border:1px solid #eee5d8;border-radius:10px;margin:18px 0 24px;">
@@ -156,9 +158,9 @@ function adminEmail({ order, formData }: OrderEmailInput, siteUrl: string) {
     <a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#6b1a1a;color:#ffffff;text-decoration:none;border-radius:8px;padding:12px 18px;font-weight:bold;">Open admin orders</a>`
 
   return {
-    subject: `New order #${orderLabel} — ${formData.customer_name}`,
+    subject: `New order ${orderLabel} — ${formData.customer_name}`,
     html: emailShell(content),
-    text: `New QMS order\n\nOrder #${orderLabel}\nCustomer: ${formData.customer_name}\nPhone: ${formData.customer_phone}\nEmail: ${formData.customer_email}\nDelivery: ${address}\nNotes: ${notes}\n\n${itemText(formData)}\n\nOrder total: ${formatCurrency(order.total_amount)}\n\n${adminUrl}`,
+    text: `New QMS order\n\nOrder ${orderLabel}\nCustomer: ${formData.customer_name}\nPhone: ${formData.customer_phone}\nEmail: ${formData.customer_email}\nDelivery: ${address}\nNotes: ${notes}\n\n${itemText(formData)}\n\nOrder total: ${formatCurrency(order.total_amount)}\n\n${adminUrl}`,
   }
 }
 
@@ -171,37 +173,37 @@ export type EmailableStatus = Exclude<OrderStatus, 'pending' | 'dispatched' | 'a
 const STATUS_COPY: Record<EmailableStatus, { label: string; subject: string; heading: string; body: string }> = {
   confirmed: {
     label: 'Order confirmed',
-    subject: 'Your QMS order #{id} is confirmed',
+    subject: 'Your QMS order {id} is confirmed',
     heading: 'Your order is confirmed',
     body: 'Good news! We have confirmed your order and will start preparing it shortly.',
   },
   packed: {
     label: 'Order packed',
-    subject: 'Your QMS order #{id} is packed',
+    subject: 'Your QMS order {id} is packed',
     heading: 'Your order is packed',
     body: 'Your spices are freshly packed and ready to leave our kitchen.',
   },
   shipped: {
     label: 'Order shipped',
-    subject: 'Your QMS order #{id} has shipped',
+    subject: 'Your QMS order {id} has shipped',
     heading: 'Your order has shipped',
     body: 'Your order has been handed over for delivery.',
   },
   in_transit: {
     label: 'In transit',
-    subject: 'Your QMS order #{id} is on its way',
+    subject: 'Your QMS order {id} is on its way',
     heading: 'Your order is on its way',
     body: 'Your order is in transit and will reach you soon.',
   },
   delivered: {
     label: 'Delivered',
-    subject: 'Your QMS order #{id} has been delivered',
+    subject: 'Your QMS order {id} has been delivered',
     heading: 'Your order has been delivered',
     body: 'Your order has been delivered. We hope you enjoy cooking with QMS!',
   },
   cancelled: {
     label: 'Order cancelled',
-    subject: 'Your QMS order #{id} has been cancelled',
+    subject: 'Your QMS order {id} has been cancelled',
     heading: 'Your order has been cancelled',
     body: 'Your order has been cancelled. If you did not expect this, please reply to this email or message us on WhatsApp.',
   },
@@ -236,9 +238,11 @@ type StatusEmailInput = {
   order: Database['public']['Tables']['orders']['Row']
   items: OrderItem[]
   status: EmailableStatus
+  // Admin wording from Order Settings → Order stages.
+  stage?: { label: string; email_message: string }
 }
 
-export async function sendOrderStatusEmail({ order, items, status }: StatusEmailInput): Promise<boolean> {
+export async function sendOrderStatusEmail({ order, items, status, stage }: StatusEmailInput): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY?.trim()
   const from = process.env.ORDER_FROM_EMAIL?.trim()
   const replyTo = process.env.ORDER_REPLY_TO_EMAIL?.trim()
@@ -250,8 +254,16 @@ export async function sendOrderStatusEmail({ order, items, status }: StatusEmail
     return false
   }
 
-  const copy = STATUS_COPY[status]
-  const orderLabel = shortOrderId(order.id)
+  const defaults = STATUS_COPY[status]
+  const customLabel = stage?.label?.trim()
+  const copy = {
+    ...defaults,
+    label: customLabel || defaults.label,
+    heading: customLabel && customLabel.toLowerCase() !== defaults.label.replace(/^Order /, '').toLowerCase() ? `Order update: ${customLabel}` : defaults.heading,
+    subject: customLabel && customLabel.toLowerCase() !== defaults.label.replace(/^Order /, '').toLowerCase() ? `QMS order {id}: ${customLabel}` : defaults.subject,
+    body: stage?.email_message?.trim() || defaults.body,
+  }
+  const orderLabel = shortOrderId(order)
   const rows = items
     .map((item) => `<tr>
         <td style="padding:10px 0;border-bottom:1px solid #eee5d8;color:#2b2118;">
@@ -266,7 +278,7 @@ export async function sendOrderStatusEmail({ order, items, status }: StatusEmail
   const content = `
     <div style="color:#c9a84c;font-size:12px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;">${escapeHtml(copy.label)}</div>
     <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;margin:8px 0 12px;color:#6b1a1a;">${escapeHtml(copy.heading)}</h1>
-    <p style="margin:0 0 22px;color:#5d5146;line-height:1.7;">Hi ${escapeHtml(order.customer_name)}, ${escapeHtml(copy.body)}<br>Order <strong>#${escapeHtml(orderLabel)}</strong></p>
+    <p style="margin:0 0 22px;color:#5d5146;line-height:1.7;">Hi ${escapeHtml(order.customer_name)}, ${escapeHtml(copy.body)}<br>Order <strong>${escapeHtml(orderLabel)}</strong></p>
     ${progressTracker(status)}
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #eee5d8;margin-bottom:18px;">${rows}</table>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#faf7f2;border:1px solid #eee5d8;border-radius:10px;margin:18px 0 24px;">
@@ -291,7 +303,7 @@ export async function sendOrderStatusEmail({ order, items, status }: StatusEmail
       reply_to: replyTo,
       subject: copy.subject.replace('{id}', orderLabel),
       html: emailShell(content),
-      text: `QMS\n\n${copy.heading}\n\nHi ${order.customer_name}, ${copy.body}\nOrder #${orderLabel}\n\n${itemsText}\n\nOrder total: ${formatCurrency(order.total_amount)}\nDelivery: ${address}\n\n${siteUrl}/account`,
+      text: `QMS\n\n${copy.heading}\n\nHi ${order.customer_name}, ${copy.body}\nOrder ${orderLabel}\n\n${itemsText}\n\nOrder total: ${formatCurrency(order.total_amount)}\nDelivery: ${address}\n\n${siteUrl}/account`,
     },
     order.id,
   )
