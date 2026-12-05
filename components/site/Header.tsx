@@ -13,7 +13,7 @@ import CartDrawer from './CartDrawer'
 import type { User as UserType } from '@/types'
 import styles from './Navigation.module.css'
 
-const links = [['/shop', 'Shop spices'], ['/recipes', 'Recipes'], ['/our-story', 'Our story'], ['/our-heritage', 'Our heritage'], ['/stock-our-products', 'For retailers'], ['/contact', 'Contact']]
+const links = [['/shop', 'Shop spices'], ['/combo-mania', 'Combo Mania'], ['/recipes', 'Recipes'], ['/our-story', 'Our story'], ['/our-heritage', 'Our heritage'], ['/stock-our-products', 'For retailers'], ['/contact', 'Contact']]
 // The header takes on the colour of whatever is just below it, so it blends
 // with each page section while scrolling. Text flips between ink and cream
 // for contrast. Photos and videos count as dark.

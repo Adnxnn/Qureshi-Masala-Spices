@@ -1,4 +1,5 @@
 import 'server-only'
+import { isCombo } from './combos'
 
 import { createServerSupabaseClient } from '@/lib/supabaseServer'
 import { PACK_WEIGHTS, type ActiveDeal, type ProcessStep, type Product, type StoreSettings } from '@/types'
@@ -112,5 +113,5 @@ export function applyEnabledWeights<T extends Pick<Product, 'variants'>>(
         !(PACK_WEIGHTS as readonly number[]).includes(variant.weight_grams) || enabledWeights.includes(variant.weight_grams),
       ),
     }))
-    .filter((product) => product.variants.length > 0)
+    .filter((product) => product.variants.length > 0 || isCombo(product as any))
 }

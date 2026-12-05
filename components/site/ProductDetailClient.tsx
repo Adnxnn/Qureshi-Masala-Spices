@@ -11,6 +11,7 @@ import type { Product } from '@/types'
 import { productUseLabel } from '@/lib/shop-discovery'
 import FavoriteButton from './FavoriteButton'
 import ShareButton from './ShareButton'
+import { useSiteConfig } from '@/lib/site-config-client'
 import { isCombo, namePicture, visibleAttributes } from '@/lib/combos'
 import ProductMedia, { ProductThumbnails } from './ProductMedia'
 import { isSoldOut, quantityInCart, variantLabel, variantStock } from '@/lib/stock'
@@ -28,6 +29,8 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
   const gallery = [product.image_url, ...(product.images ?? [])].filter(Boolean)
   const attributes = visibleAttributes(product).filter(item => item.label?.trim() && item.value?.trim())
   const combo = isCombo(product)
+  const priceSoon = combo && product.variants.length === 0
+  const { business } = useSiteConfig()
   const titleArt = combo ? namePicture(product) : null
   const [hydrated, setHydrated] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -75,7 +78,12 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
             <ShareButton path={`/product/${product.slug}`} title={product.name} text={`${product.name} from QMS`} className={styles.shareButton} label="Share" showLabel />
           </div>
           <p className={styles.description}>{product.description}</p>
-          <div className={styles.atGlance} aria-label="Product overview"><span>Made for <strong>{product.short_description || product.name}</strong></span><span>Pack choices <strong>{product.variants.map(item => variantLabel(item)).join(' · ')}</strong></span></div>
+          <div className={styles.atGlance} aria-label="Product overview"><span>Made for <strong>{product.short_description || product.name}</strong></span><span>Pack choices <strong>{product.variants.length ? product.variants.map(item => variantLabel(item)).join(' · ') : 'Combo box (details coming soon)'}</strong></span></div>
+          {priceSoon ? <>
+          <div className={styles.price}><strong>Price coming soon</strong></div>
+          <p className={styles.availability}>This combo is being packed. Message us to order it now.</p>
+          <a href={`https://wa.me/${business.whatsapp_number}?text=${encodeURIComponent(`Hi QMS, I would like to order ${product.name}.`)}`} target="_blank" rel="noopener noreferrer" className={`royal-button ${styles.enquire}`}><MessageCircle size={18} aria-hidden="true" /> Order on WhatsApp</a>
+          </> : <>
           <div className={styles.price}><strong>{variant ? money(variant.price) : 'Unavailable'}</strong>{variant && variant.original_price > variant.price && <del>{money(variant.original_price)}</del>}</div>
           <p className={styles.availability}>{isSoldOut(product) ? 'This blend is currently unavailable.' : unavailable ? 'This pack size is sold out. Try another size.' : remaining < 1 ? 'All available packs are already in your cart.' : 'Available to order'}</p>
           {variant && <fieldset className={styles.sizes}><legend>Choose your pack</legend><div>{product.variants.map((option, index) => <button type="button" key={option.weight_grams} aria-pressed={selected === index} disabled={isSoldOut(product)} onClick={() => { setSelected(index); setFeedback(''); setQuantity(1) }}><span>{variantLabel(option)}</span><small>{variantStock(product, option) > 0 ? money(option.price) : 'Sold out'}</small>{selected === index && <Check size={16} aria-hidden="true" />}</button>)}</div></fieldset>}
@@ -88,6 +96,7 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
             <button type="button" className="royal-button" disabled={disabled} onClick={() => add()}><ShoppingBag size={18} />{label}</button>
           </div>
           <button type="button" className={`royal-button-secondary ${styles.checkout}`} disabled={disabled} onClick={() => add(true)}>Add &amp; continue to checkout</button>
+          </>}
           <p role="status" className={styles.feedback}>{feedback}</p>
           <div className={styles.orderNote}><MessageCircle size={20} aria-hidden="true" /><p><strong>Know the full cost before confirming.</strong> The price above is for the spice pack. Delivery availability, charge and timing are quoted on WhatsApp after you send your order request. No payment is collected here.</p></div>
           {relatedRecipes[0] && <Link href={`/recipes/${relatedRecipes[0].slug}`} className={styles.recipePrompt}><span><small>FROM PACK TO PLATE</small><strong>Make {relatedRecipes[0].name}</strong><em>{relatedRecipes[0].time ? `${relatedRecipes[0].time} min recipe` : 'See the recipe'}</em></span><ArrowUpRight size={20} aria-hidden="true" /></Link>}
@@ -102,6 +111,6 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
       {relatedRecipes.length > 0 && <section className={styles.recipeSection} aria-labelledby="product-recipes-title"><p className={styles.eyebrow}>From this pack to your plate</p><h2 id="product-recipes-title">A reason to get cooking.</h2><div className={styles.recipeGrid}>{relatedRecipes.map(recipe => <Link key={recipe.slug} href={`/recipes/${recipe.slug}`} className={styles.recipeCard}>{recipe.image && <span className={styles.recipeImage}><Image src={recipe.image} alt="" fill sizes="(max-width: 767px) 85vw, 30vw" /></span>}<span className={styles.recipeText}><strong>{recipe.name}</strong><small>{recipe.time ? `${recipe.time} min · ` : ''}See recipe ↗</small></span></Link>)}</div></section>}
       <section className={styles.more}><div><p className={styles.eyebrow}>Keep exploring</p><h2>Your next favourite is waiting.</h2></div><Link href="/shop" className="royal-button-secondary">Shop all spices</Link></section>
     </div>
-    <div className={styles.sticky}><div><small>{variant ? weight(variant.weight_grams) : 'Pack unavailable'} · {count} pack{count === 1 ? '' : 's'}</small><strong>{variant ? money(variant.price * count) : 'Unavailable'}</strong></div><button type="button" className="royal-button" disabled={disabled} onClick={() => add()}><ShoppingBag size={18} />{label}</button></div>
+    {!priceSoon && <div className={styles.sticky}><div><small>{variant ? weight(variant.weight_grams) : 'Pack unavailable'} · {count} pack{count === 1 ? '' : 's'}</small><strong>{variant ? money(variant.price * count) : 'Unavailable'}</strong></div><button type="button" className="royal-button" disabled={disabled} onClick={() => add()}><ShoppingBag size={18} />{label}</button></div>}
   </div>
 }

@@ -8,6 +8,7 @@ import { getSiteConfig } from './site-config-server'
 import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
 import { sendOrderEmails, sendOrderStatusEmail } from './order-emails'
 import { sendLowStockAlerts } from './inventory-alerts'
+import { ensureComboMania } from './combo-seed'
 import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
@@ -169,6 +170,7 @@ function isVisibleProduct(product: Product, now = Date.now()) {
 }
 
 export async function getProducts(): Promise<Product[]> {
+  await ensureComboMania()
   const supabase = createServerSupabaseClient()
   const { data, error } = await supabase
     .from('products')

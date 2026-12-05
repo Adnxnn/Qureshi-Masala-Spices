@@ -214,3 +214,4 @@
 .shareButton:hover { background: var(--qms-turmeric); }
 @media (min-width: 768px) { .comboGallery { max-height: none; } }
 @media (max-width: 767px) { .comboGallery { padding: 18px 12px 34px; } .titleArt { height: 72px; } .titleRow { flex-wrap: wrap; } }
+.enquire{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;margin:6px 0 18px;font-size:16px}

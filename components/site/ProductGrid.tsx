@@ -11,6 +11,7 @@ import { productUseLabel } from '@/lib/shop-discovery'
 import FavoriteButton from './FavoriteButton'
 import ShareButton from './ShareButton'
 import { isCombo, namePicture } from '@/lib/combos'
+import { useSiteConfig } from '@/lib/site-config-client'
 import { isSoldOut, quantityInCart as countInCart, variantLabel, variantStock } from '@/lib/stock'
 import styles from './Storefront.module.css'
 
@@ -21,6 +22,9 @@ const slug = (product: Product) => product.slug || product.name.toLowerCase().tr
 function ProductCard({ product, comboCategoryIds = [] }: { product: Product; comboCategoryIds?: string[] }) {
   const combo = isCombo(product, comboCategoryIds)
   const titleArt = combo ? namePicture(product) : null
+  const { business } = useSiteConfig()
+  const priceSoon = combo && product.variants.length === 0
+  const enquire = `https://wa.me/${business.whatsapp_number}?text=${encodeURIComponent(`Hi QMS, I would like to order ${product.name}.`)}`
   // Start on the first pack size that is in stock.
   const [selectedWeight, setSelectedWeight] = useState((product.variants.find(item => variantStock(product, item) > 0) ?? product.variants[0])?.weight_grams)
   const [feedback, setFeedback] = useState('')
@@ -66,14 +70,15 @@ function ProductCard({ product, comboCategoryIds = [] }: { product: Product; com
         <p className={styles.eyebrow}>{combo ? 'Combo Mania' : productUseLabel(product)}</p>
         <h3>{titleArt ? <Link href={href} className={styles.comboTitle}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={titleArt} alt={product.name} /></Link> : <Link href={href}>{product.name}</Link>}</h3>
         <p className={styles.productDescription}>{product.short_description || 'Find your next favourite flavour.'}</p>
+        {priceSoon && <div className={styles.productBottom}><span className={styles.price}>Price coming soon</span><a href={enquire} target="_blank" rel="noopener noreferrer" className={styles.addButton}>Ask on WhatsApp</a></div>}
         {variant && <fieldset className={styles.weights}>
           <legend className={styles.srOnly}>Choose pack size for {product.name}</legend>
           {product.variants.map(option => <button type="button" key={option.weight_grams} aria-pressed={option.weight_grams === variant.weight_grams} disabled={soldOut} onClick={() => { setSelectedWeight(option.weight_grams); setFeedback('') }} title={variantStock(product, option) <= 0 ? 'Sold out' : undefined}>{variantLabel(option)}</button>)}
         </fieldset>}
-        <div className={styles.productBottom}>
+        {!priceSoon && <div className={styles.productBottom}>
           <div><span className={styles.price}>{variant ? money(variant.price) : 'Unavailable'}</span>{variant && variant.original_price > variant.price && <del className={styles.oldPrice}>{money(variant.original_price)}</del>}</div>
           <button type="button" className={styles.addButton} disabled={soldOut || sizeSoldOut || atLimit} onClick={add} aria-label={soldOut ? `${product.name} unavailable` : sizeSoldOut ? `${variant ? variantLabel(variant) : ''} sold out` : atLimit ? `Stock limit reached for ${product.name}` : `Add ${product.name}, ${variant ? weight(variant.weight_grams) : ''} to cart`}><Plus size={17} aria-hidden="true" /><span>{soldOut ? 'Unavailable' : sizeSoldOut ? 'Sold out' : atLimit ? 'In cart' : 'Add'}</span></button>
-        </div>
+        </div>}
         <span className={styles.srOnly} role="status">{feedback}</span>
       </div>
     </article>

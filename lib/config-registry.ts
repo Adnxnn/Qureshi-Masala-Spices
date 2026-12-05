@@ -202,6 +202,7 @@ export const CONFIG_GROUPS = [
       logo_url: '',
       menu: [
         { label: 'Shop spices', href: '/shop' },
+        { label: 'Combo Mania', href: '/combo-mania' },
         { label: 'Recipes', href: '/recipes' },
         { label: 'Our story', href: '/our-story' },
         { label: 'Our heritage', href: '/our-heritage' },
