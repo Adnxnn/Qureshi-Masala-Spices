@@ -39,6 +39,97 @@ function buildProductSummary(formData: PlaceOrderPayload) {
     .join('; ')
 }
 
+function whatsAppConfig() {
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim()
+  const phoneNumberId = digitsOnly(process.env.WHATSAPP_PHONE_NUMBER_ID ?? '')
+  const adminNumber = digitsOnly(process.env.WHATSAPP_ADMIN_NUMBER ?? '')
+  const graphApiVersion = process.env.WHATSAPP_GRAPH_API_VERSION?.trim() || DEFAULT_GRAPH_API_VERSION
+  return { accessToken, phoneNumberId, adminNumber, graphApiVersion }
+}
+
+export function whatsAppAdminNumber() {
+  return whatsAppConfig().adminNumber
+}
+
+// A plain text message. Meta only delivers these within 24 hours of the
+// person last messaging the business, which is always true for replies to
+// the shop owner's own button presses and commands.
+export async function sendWhatsAppText(to: string, body: string): Promise<{ ok: boolean; error?: string }> {
+  const { accessToken, phoneNumberId, graphApiVersion } = whatsAppConfig()
+  if (!accessToken || !phoneNumberId) return { ok: false, error: 'WhatsApp keys are missing in Vercel.' }
+  try {
+    const response = await fetch(`https://graph.facebook.com/${graphApiVersion}/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: digitsOnly(to), type: 'text', text: { preview_url: false, body: body.slice(0, 4000) } }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!response.ok) {
+      const text = await response.text()
+      console.error(`[WhatsApp text] Meta rejected: ${response.status} ${text.slice(0, 400)}`)
+      return { ok: false, error: metaErrorMessage(text) }
+    }
+    return { ok: true }
+  } catch (error) {
+    console.error('[WhatsApp text] failed:', error)
+    return { ok: false, error: 'Could not reach WhatsApp. Please try again.' }
+  }
+}
+
+// Turns Meta's error JSON into a sentence the shop owner can act on.
+export function metaErrorMessage(raw: string) {
+  try {
+    const error = JSON.parse(raw)?.error
+    const code = Number(error?.code)
+    if (code === 190) return 'The WhatsApp access token has expired or is wrong. Create a permanent token in Meta Business Suite and update WHATSAPP_ACCESS_TOKEN in Vercel.'
+    if (code === 131047 || code === 131026) return 'WhatsApp only allows free messages within 24 hours of your last message to the business number. Send any message (for example "hi") to your business number, then try again.'
+    if (code === 132001) return 'The WhatsApp message template was not found. Check the template name and language in Meta Business Suite.'
+    if (code === 132000) return 'The WhatsApp template has a different number of fields than the website sends. It needs 7 body fields and 2 quick-reply buttons.'
+    if (code === 100 || code === 10 || code === 200) return `Meta says the token is missing a permission or the phone number ID is wrong (${error?.message ?? 'error ' + code}).`
+    return error?.message ? `Meta says: ${error.message}` : 'WhatsApp rejected the message.'
+  } catch {
+    return 'WhatsApp rejected the message.'
+  }
+}
+
+// Sends a sample new-order alert to the admin number so the whole set-up
+// (token, number, template and buttons) can be checked from the Admin Panel.
+export async function sendTestOrderAlert(): Promise<{ ok: boolean; error?: string }> {
+  const { accessToken, phoneNumberId, adminNumber, graphApiVersion } = whatsAppConfig()
+  if (!accessToken || !phoneNumberId || !adminNumber) return { ok: false, error: 'One of WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ADMIN_NUMBER is missing in Vercel.' }
+  const templateName = process.env.WHATSAPP_ORDER_TEMPLATE_NAME?.trim() || DEFAULT_TEMPLATE_NAME
+  const templateLanguage = process.env.WHATSAPP_ORDER_TEMPLATE_LANGUAGE?.trim() || DEFAULT_TEMPLATE_LANGUAGE
+  const sample = ['TEST-0000', 'Test customer', '+91 90000 00000', 'Test address, Bengaluru, 560001', 'Biryani Masala (200 g) x 1 = ₹150', '150', 'This is a test. Pressing the buttons will do nothing.']
+  try {
+    const response = await fetch(`https://graph.facebook.com/${graphApiVersion}/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: adminNumber,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: { code: templateLanguage },
+          components: [
+            { type: 'body', parameters: sample.map((text) => ({ type: 'text', text })) },
+            { type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: 'order:test:confirm' }] },
+            { type: 'button', sub_type: 'quick_reply', index: '1', parameters: [{ type: 'payload', payload: 'order:test:reject' }] },
+          ],
+        },
+      }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!response.ok) return { ok: false, error: metaErrorMessage(await response.text()) }
+    return { ok: true }
+  } catch {
+    return { ok: false, error: 'Could not reach WhatsApp. Please try again.' }
+  }
+}
+
 export async function sendNewOrderWhatsAppAlert({
   order,
   formData,

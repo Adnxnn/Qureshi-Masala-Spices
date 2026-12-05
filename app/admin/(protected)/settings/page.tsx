@@ -8,6 +8,7 @@ import {
   adminUpdateStoreSettings,
 } from '@/lib/admin-actions'
 import { PACK_WEIGHTS, type StoreSettings } from '@/types'
+import WhatsAppCheck from './WhatsAppCheck'
 
 const weightLabel = (grams: number) => (grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`)
 
@@ -221,6 +222,7 @@ export default function AdminSettingsPage() {
           })}
         </div>
       </section>
+      <WhatsAppCheck />
     </div>
   )
 }

@@ -18,7 +18,7 @@ export type ActivityEntry = {
 export async function logActivity(actor: AdminActor, entry: ActivityEntry) {
   try {
     const { error } = await (createAdminSupabaseClient() as any).from('admin_activity').insert({
-      actor_id: actor.id,
+      actor_id: actor.id || null,
       actor_email: actor.email,
       actor_role: actor.role,
       action: entry.action,

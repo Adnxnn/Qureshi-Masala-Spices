@@ -1,110 +1,55 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-import type { Database, OrderStatus } from '@/types'
+import { applyOrderButton, runTextCommand } from '@/lib/whatsapp-commands'
+import { sendWhatsAppText, whatsAppAdminNumber } from '@/lib/whatsapp-server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+export const maxDuration = 30
+
+// Meta calls this URL when someone messages the business number or presses a
+// button. Only messages from WHATSAPP_ADMIN_NUMBER can change orders.
 
 function safeEqual(left: string, right: string) {
   const leftBuffer = Buffer.from(left)
   const rightBuffer = Buffer.from(right)
-
-  return (
-    leftBuffer.length === rightBuffer.length &&
-    timingSafeEqual(leftBuffer, rightBuffer)
-  )
+  return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer)
 }
 
-function hasValidMetaSignature(
-  rawBody: Buffer,
-  signatureHeader: string | null,
-  appSecret: string,
-) {
+function hasValidMetaSignature(rawBody: Buffer, signatureHeader: string | null, appSecret: string) {
   const prefix = 'sha256='
-
-  if (!signatureHeader?.startsWith(prefix)) {
-    return false
-  }
-
+  if (!signatureHeader?.startsWith(prefix)) return false
   const signature = signatureHeader.slice(prefix.length)
-
-  if (!/^[a-f\d]{64}$/i.test(signature)) {
-    return false
-  }
-
-  const expectedSignature = createHmac('sha256', appSecret)
-    .update(rawBody)
-    .digest()
-
-  const receivedSignature = Buffer.from(signature, 'hex')
-
-  return (
-    receivedSignature.length === expectedSignature.length &&
-    timingSafeEqual(receivedSignature, expectedSignature)
-  )
+  if (!/^[a-f\d]{64}$/i.test(signature)) return false
+  const expected = createHmac('sha256', appSecret).update(rawBody).digest()
+  const received = Buffer.from(signature, 'hex')
+  return received.length === expected.length && timingSafeEqual(received, expected)
 }
 
-function digitsOnly(value: string) {
-  return value.replace(/\D/g, '')
+const digitsOnly = (value: string) => value.replace(/\D/g, '')
+
+// Meta may deliver the same message more than once; skip repeats seen
+// recently by this server instance.
+const seen = new Map<string, number>()
+function firstTime(messageId: string | undefined) {
+  if (!messageId) return true
+  const now = Date.now()
+  for (const [id, at] of Array.from(seen.entries())) if (now - at > 10 * 60_000) seen.delete(id)
+  if (seen.has(messageId)) return false
+  seen.set(messageId, now)
+  return true
 }
 
-type OrderAction = {
-  orderId: string
-  status: Extract<OrderStatus, 'confirmed' | 'cancelled'>
-}
-
-function getOrderAction(message: any): OrderAction | null {
-  const payload =
-    message?.button?.payload ??
-    message?.interactive?.button_reply?.id ??
-    ''
-
-  const match = /^order:(confirm|reject):([0-9a-f-]{36})$/i.exec(payload)
-
-  if (!match) {
+async function handleMessage(message: any): Promise<string | null> {
+  const payload: string = message?.button?.payload ?? message?.interactive?.button_reply?.id ?? ''
+  if (payload) {
+    if (/^order:test:/i.test(payload)) return '✅ Test worked! WhatsApp buttons reach your website. Real orders will be confirmed or cancelled from here.'
+    const match = /^order:(confirm|reject):([0-9a-f-]{36})$/i.exec(payload)
+    if (match) return applyOrderButton(match[2], match[1].toLowerCase() as 'confirm' | 'reject')
     return null
   }
-
-  return {
-    orderId: match[2],
-    status:
-      match[1].toLowerCase() === 'confirm' ? 'confirmed' : 'cancelled',
-  }
-}
-
-async function applyOrderAction(orderAction: OrderAction) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error('Supabase server credentials are not configured')
-  }
-
-  const supabase = createClient<Database>(supabaseUrl, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  })
-
-  const { data, error } = await (supabase as any)
-    .from('orders')
-    .update({ status: orderAction.status })
-    .eq('id', orderAction.orderId)
-    .eq('status', 'pending')
-    .select('id')
-    .maybeSingle()
-
-  if (error) {
-    throw error
-  }
-
-  if (!data) {
-    console.warn(
-      `[WhatsApp webhook] Order ${orderAction.orderId} was not pending or was not found`,
-    )
-  }
+  const text: string = message?.text?.body ?? ''
+  return text ? runTextCommand(text) : null
 }
 
 export async function GET(request: NextRequest) {
@@ -112,94 +57,51 @@ export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get('hub.verify_token')
   const challenge = request.nextUrl.searchParams.get('hub.challenge')
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN
-
   if (!verifyToken) {
-    console.error(
-      '[WhatsApp webhook] WHATSAPP_VERIFY_TOKEN is not configured',
-    )
-
-    return NextResponse.json(
-      { error: 'Webhook verification is not configured' },
-      { status: 500 },
-    )
+    console.error('[WhatsApp webhook] WHATSAPP_VERIFY_TOKEN is not configured')
+    return NextResponse.json({ error: 'Webhook verification is not configured' }, { status: 500 })
   }
-
-  if (
-    mode === 'subscribe' &&
-    token &&
-    challenge !== null &&
-    safeEqual(token, verifyToken)
-  ) {
-    return new NextResponse(challenge, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/plain',
-      },
-    })
+  if (mode === 'subscribe' && token && challenge !== null && safeEqual(token, verifyToken)) {
+    return new NextResponse(challenge, { status: 200, headers: { 'Content-Type': 'text/plain' } })
   }
-
-  return NextResponse.json(
-    { error: 'Webhook verification failed' },
-    { status: 403 },
-  )
+  return NextResponse.json({ error: 'Webhook verification failed' }, { status: 403 })
 }
 
 export async function POST(request: NextRequest) {
   const appSecret = process.env.META_APP_SECRET
-
   if (!appSecret) {
     console.error('[WhatsApp webhook] META_APP_SECRET is not configured')
-
-    return NextResponse.json(
-      { error: 'Webhook signature verification is not configured' },
-      { status: 500 },
-    )
+    return NextResponse.json({ error: 'Webhook signature verification is not configured' }, { status: 500 })
   }
-
   const rawBody = Buffer.from(await request.arrayBuffer())
-  const signatureHeader = request.headers.get('x-hub-signature-256')
-
-  if (!hasValidMetaSignature(rawBody, signatureHeader, appSecret)) {
-    return NextResponse.json(
-      { error: 'Invalid webhook signature' },
-      { status: 401 },
-    )
+  if (!hasValidMetaSignature(rawBody, request.headers.get('x-hub-signature-256'), appSecret)) {
+    return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 })
   }
 
+  let payload: any
   try {
-    const payload = JSON.parse(rawBody.toString('utf8'))
-
-    if (payload?.object !== 'whatsapp_business_account') {
-      return NextResponse.json({ received: true })
-    }
-
-    const adminNumber = digitsOnly(process.env.WHATSAPP_ADMIN_NUMBER ?? '')
-    const messages =
-      payload?.entry?.flatMap((entry: any) =>
-        entry?.changes?.flatMap(
-          (change: any) => change?.value?.messages ?? [],
-        ),
-      ) ?? []
-
-    const orderActions = messages
-      .filter(
-        (message: any) =>
-          adminNumber && digitsOnly(message?.from ?? '') === adminNumber,
-      )
-      .map(getOrderAction)
-      .filter((action: OrderAction | null): action is OrderAction =>
-        Boolean(action),
-      )
-
-    await Promise.all(orderActions.map(applyOrderAction))
-
-    return NextResponse.json({ received: true })
-  } catch (error) {
-    console.error('[WhatsApp webhook] Processing failed:', error)
-
-    return NextResponse.json(
-      { error: 'Webhook payload could not be processed' },
-      { status: 500 },
-    )
+    payload = JSON.parse(rawBody.toString('utf8'))
+  } catch {
+    return NextResponse.json({ error: 'Bad JSON' }, { status: 400 })
   }
+  if (payload?.object !== 'whatsapp_business_account') return NextResponse.json({ received: true })
+
+  const adminNumber = whatsAppAdminNumber()
+  const messages: any[] = payload?.entry?.flatMap((entry: any) => entry?.changes?.flatMap((change: any) => change?.value?.messages ?? []) ?? []) ?? []
+
+  // Always answer 200 once the signature is valid, so Meta does not resend;
+  // problems are reported back to the owner on WhatsApp and in the logs.
+  for (const message of messages) {
+    const from = digitsOnly(message?.from ?? '')
+    if (!adminNumber || from !== adminNumber) continue
+    if (!firstTime(message?.id)) continue
+    try {
+      const reply = await handleMessage(message)
+      if (reply) await sendWhatsAppText(from, reply)
+    } catch (error) {
+      console.error('[WhatsApp webhook] Processing failed:', error)
+      await sendWhatsAppText(from, '⚠️ Something went wrong. Please update the order in the Admin Panel.').catch(() => undefined)
+    }
+  }
+  return NextResponse.json({ received: true })
 }
