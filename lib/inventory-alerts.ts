@@ -3,8 +3,8 @@ import type { Product } from '@/types'
 import { linesCrossingLow, type InventorySetting } from './inventory'
 import { getSiteConfig } from './site-config-server'
 import { createAdminSupabaseClient } from './supabaseAdmin'
+import { button, emailLayout, eyebrow, heading, itemsTable, paragraph } from './email-layout'
 
-const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 export async function loadInventorySettings(productIds?: string[]): Promise<InventorySetting[]> {
   let query = (createAdminSupabaseClient() as any).from('inventory_settings').select('product_id, weight_grams, cost_price, low_stock_threshold')
@@ -42,7 +42,10 @@ export async function sendLowStockAlerts(
       to: [to],
       subject: lines.length === 1 ? `Low stock: ${rows[0]}` : `Low stock: ${lines.length} items`,
       text: `These items are running low after a new order:\n\n${rows.join('\n')}\n\nUpdate stock: ${siteUrl}/admin/inventory?filter=low`,
-      html: `<p>These items are running low after a new order:</p><ul>${rows.map((row) => `<li>${escape(row)}</li>`).join('')}</ul><p><a href="${siteUrl}/admin/inventory?filter=low">Update stock in the admin panel</a></p>`,
+      html: emailLayout({
+        preheader: `${lines.length} item(s) are running low after a new order.`,
+        body: `${eyebrow('Low stock')}${heading('Time to restock')}${paragraph('These items are running low after a new order:')}${itemsTable(lines.map((line) => ({ name: line.productName, detail: line.packLabel || 'All sizes', amount: `${line.stock} left` })))}<div style="height:24px;line-height:24px;">&nbsp;</div>${button('Update stock', `${siteUrl}/admin/inventory?filter=low`)}`,
+      }),
     }),
     cache: 'no-store',
     signal: AbortSignal.timeout(6000),
