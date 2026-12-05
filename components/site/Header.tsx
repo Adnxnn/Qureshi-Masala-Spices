@@ -42,7 +42,7 @@ export default function Header({ user }: { user: UserType | null }) {
   return <>
     <a className={styles.skip} href="#main-content">Skip to content</a>
     <header className={styles.header}><div className={styles.bar}>
-      <Link href="/" aria-label="QMS home" className={styles.logo}><BrandMark src={header.logo_url || undefined} /></Link>
+      <Link href="/" aria-label="QMS home" className={styles.logo}><BrandMark className={styles.logoMark} src={header.logo_url || '/images/qms-logo-tradition.png'} /></Link>
       <nav aria-label="Main navigation" className={styles.desktop}>{visibleLinks.map(([href, label]) => <Link key={href} href={href} aria-current={pathname.startsWith(href) ? 'page' : undefined}>{label}</Link>)}</nav>
       <div className={styles.actions}>
         <button aria-label="Search spices" onClick={e => openPanel('search', e.currentTarget)}><Search size={21} /></button>
