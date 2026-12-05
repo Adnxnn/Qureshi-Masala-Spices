@@ -122,10 +122,10 @@ export default function FAQPage() {
                   setSelectedCategory(category)
                   setOpenId(null)
                 }}
-                className={`min-h-11 rounded-xl border px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.08em] transition-colors duration-300 sm:text-xs ${
+                className={`min-h-11 rounded-full border-2 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.08em] transition-colors duration-200 sm:text-xs ${
                   selectedCategory === category
-                    ? 'border-gold text-gold bg-gold/10'
-                    : 'border-white/10 text-white/65 hover:border-white/30 hover:text-white/70'
+                    ? 'border-[#22170f] bg-[#22170f] text-[#f2b53a]'
+                    : 'border-[#22170f] bg-white text-[#22170f] hover:bg-[#f2b53a]'
                 }`}
               >
                 {category}

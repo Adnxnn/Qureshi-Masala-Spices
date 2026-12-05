@@ -617,3 +617,71 @@ a {
 @media (max-width: 767px) {
   .footer-signoff { padding: 34px 18px 30px; margin-bottom: 22px; }
 }
+/* ==========================================================================
+   Design v2, inner pages: account, sign in, recovery, FAQ, terms, privacy,
+   payment status. Light paper surfaces; the Tailwind colour classes these
+   pages were written with (white text on dark) are remapped here.
+   ========================================================================== */
+.customer-site .royal-page,
+.customer-site .royal-auth-stage { background: var(--qms-paper); color: var(--qms-ink); }
+.customer-site .royal-page.royal-grain::after,
+.customer-site .royal-auth-stage.royal-grain::after,
+.customer-site .royal-page::before { display: none; }
+:is(.royal-page, .royal-auth-stage) :is(.text-white, .text-cream, .text-white\/85, .text-white\/80) { color: var(--qms-ink); }
+:is(.royal-page, .royal-auth-stage) :is(.text-white\/75, .text-white\/70, .text-white\/65, .text-white\/60) { color: #5d4a3b; }
+:is(.royal-page, .royal-auth-stage) :is(.text-white\/55, .text-white\/50, .text-white\/45, .text-white\/40, .text-white\/35, .disabled\:text-white\/40:disabled) { color: #7a6656; }
+:is(.royal-page, .royal-auth-stage) :is(.text-gold, .hover\:text-gold:hover, .hover\:text-white:hover) { color: var(--qms-chilli); }
+:is(.royal-page, .royal-auth-stage) .text-red-300, :is(.royal-page, .royal-auth-stage) .text-red-400, :is(.royal-page, .royal-auth-stage) .hover\:text-red-300:hover { color: #a1261b; }
+:is(.royal-page, .royal-auth-stage) .text-green-400, :is(.royal-page, .royal-auth-stage) .text-emerald-100 { color: #22603a; }
+:is(.royal-page, .royal-auth-stage) :is(.bg-red-500\/10) { background: #fde4df; }
+:is(.royal-page, .royal-auth-stage) :is(.border-red-400\/25, .border-red-400\/20) { border-color: #e5998d; }
+:is(.royal-page, .royal-auth-stage) .bg-emerald-500\/10 { background: #e1f0e2; }
+:is(.royal-page, .royal-auth-stage) .border-emerald-400\/25 { border-color: #8fc39a; }
+:is(.royal-page, .royal-auth-stage) :is(.bg-white\/5, .bg-gold\/5) { background: #22170f0a; }
+:is(.royal-page, .royal-auth-stage) :is(.bg-white\/10, .bg-gold\/10) { background: #22170f12; }
+:is(.royal-page, .royal-auth-stage) .bg-black\/30 { background: #22170f14; }
+:is(.royal-page, .royal-auth-stage) .bg-gold { background: var(--qms-chilli); }
+:is(.royal-page, .royal-auth-stage) :is(.border-white\/10, .divide-white\/10 > * + *, .border-gold\/15, .border-gold\/25, .border-gold\/30) { border-color: #22170f24; }
+:is(.royal-page, .royal-auth-stage) .border-gold { border-color: var(--qms-ink); }
+:is(.royal-page, .royal-auth-stage) .ring-gold { --tw-ring-color: var(--qms-chilli); }
+:is(.royal-page, .royal-auth-stage) .placeholder\:text-white\/65::placeholder { color: #8a7563; }
+
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-title { color: var(--qms-ink); font-weight: 800; letter-spacing: -.035em; line-height: 1.02; }
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-eyebrow { display: inline-flex; width: fit-content; padding: 6px 12px; border: 2px solid var(--qms-ink); border-radius: 999px; background: var(--qms-turmeric); color: var(--qms-ink); font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.customer-site :is(.royal-page, .royal-auth-stage) :is(.royal-panel, .royal-auth-card) { background: #fffdf8; color: var(--qms-ink); border: 2px solid var(--qms-ink); border-radius: 22px; box-shadow: var(--qms-sticker-lg); }
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-field { background: #fff; color: var(--qms-ink); border: 2px solid #22170f40; border-radius: 12px; }
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-field:focus { border-color: var(--qms-ink); box-shadow: 3px 3px 0 var(--qms-turmeric); outline: none; }
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-field::placeholder { color: #9a8573; }
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-button { background: var(--qms-chilli); color: #fff4e0; border: 2px solid var(--qms-ink); box-shadow: var(--qms-sticker); font-weight: 800; }
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-button:hover { background: var(--qms-chilli-dark); color: #fff4e0; }
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-button-secondary { background: #fff; color: var(--qms-ink); border: 2px solid var(--qms-ink); border-radius: 12px; }
+.customer-site :is(.royal-page, .royal-auth-stage) .royal-button-secondary:hover { background: var(--qms-turmeric); }
+.customer-site :is(.royal-page, .royal-auth-stage) :focus-visible { outline: 3px solid var(--qms-chilli); outline-offset: 3px; }
+.customer-site .royal-page .royal-prose { color: #3d2c1f; }
+.customer-site .royal-page .royal-prose :is(h2, h3) { color: var(--qms-ink); font-family: var(--font-display); font-weight: 800; }
+.customer-site .royal-page .royal-prose a { color: var(--qms-chilli); text-decoration: underline; text-underline-offset: 3px; }
+.customer-site .royal-page details { border-color: #22170f2e; }
+
+/* Sign in / recovery: split screen with the turmeric brand panel. */
+.customer-site .royal-auth-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; min-height: calc(100svh - 80px); padding: 0; overflow: hidden; }
+.customer-site .royal-auth-stage > :not(.qms-auth-brand) { position: relative; z-index: 1; width: min(calc(100% - 32px), 28rem); margin: 28px auto 56px; }
+.qms-auth-brand { position: relative; padding: 22px 20px 20px; background: var(--qms-turmeric); color: var(--qms-ink); border-bottom: 3px solid var(--qms-ink); overflow: hidden; }
+.qms-auth-kicker { display: inline-block; padding: 5px 11px; border: 2px solid var(--qms-ink); border-radius: 999px; background: #fff4e0; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.qms-auth-headline { margin-top: 12px; font: 800 clamp(28px, 7vw, 40px)/1.02 var(--font-display); letter-spacing: -.035em; }
+.qms-auth-headline em { color: var(--qms-chilli-dark); }
+.qms-auth-perks, .qms-auth-packs { display: none; }
+@media (min-width: 1024px) {
+  .customer-site .royal-auth-stage { grid-template-columns: minmax(400px, .9fr) minmax(0, 1.1fr); align-items: center; }
+  .customer-site .royal-auth-stage > :not(.qms-auth-brand) { margin: 56px auto; }
+  .qms-auth-brand { align-self: stretch; display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - 80px); padding: 56px clamp(32px, 4vw, 72px); border-bottom: 0; border-right: 3px solid var(--qms-ink); }
+  .qms-auth-headline { margin-top: 22px; font-size: clamp(44px, 4.4vw, 68px); }
+  .qms-auth-perks { display: grid; gap: 12px; margin-top: 32px; max-width: 420px; }
+  .qms-auth-perks li { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; }
+  .qms-auth-perks li > span { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 2px solid var(--qms-ink); border-radius: 50%; background: #fff4e0; box-shadow: 2px 2px 0 var(--qms-ink); }
+  .qms-auth-packs { display: flex; gap: 18px; margin-top: 40px; }
+  .qms-auth-packs > div { width: clamp(130px, 11vw, 190px); padding: 12px; border: 2px solid var(--qms-ink); border-radius: 20px; background: #fff4e0; box-shadow: var(--qms-sticker); transform: rotate(-5deg); }
+  .qms-auth-packs > div:nth-child(2) { background: var(--qms-chilli); transform: rotate(6deg) translateY(18px); }
+  .qms-auth-packs img { width: 100%; height: auto; object-fit: contain; filter: drop-shadow(4px 8px 0 #22170f33); }
+}.customer-site .royal-auth-stage { align-content: start; }
+.qms-auth-kicker { align-self: flex-start; }
+@media (min-width: 1024px) { .customer-site .royal-auth-stage { align-content: stretch; } }

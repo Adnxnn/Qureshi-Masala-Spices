@@ -15,7 +15,7 @@ export default async function OrderLayout({ children }: { children: React.ReactN
   const business = await getSiteConfig('business')
 
   return (
-    <section className="flex min-h-[70vh] items-center justify-center px-6 py-32">
+    <section className="royal-page flex min-h-[70vh] items-center justify-center px-6 py-32">
       <div className="mx-auto max-w-xl text-center">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-gold">Orders paused</p>
         <h1 className="royal-title mb-5 text-5xl sm:text-6xl">We are not taking orders right now</h1>

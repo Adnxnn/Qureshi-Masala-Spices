@@ -59,20 +59,20 @@ export default function PromoPopup() {
       onClick={(event) => { if (event.target === event.currentTarget) close() }}
       aria-labelledby={popup.title ? 'promo-popup-title' : undefined}
       aria-label={popup.title ? undefined : 'Promotion'}
-      className="m-auto w-[min(440px,calc(100%-32px))] overflow-hidden rounded-[20px] border border-white/10 bg-[#1b231b] p-0 text-[#f4ede0] shadow-2xl backdrop:bg-black/70"
+      className="m-auto w-[min(440px,calc(100%-32px))] overflow-hidden rounded-[22px] border-[3px] border-[#22170f] bg-white p-0 text-[#22170f] shadow-[6px_6px_0_#22170f] backdrop:bg-[#22170f]/70"
     >
-      <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70">
+      <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#22170f] bg-[#f2b53a] text-[#22170f] hover:bg-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#c4431c]">
         <X size={18} />
       </button>
       {popup.image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={popup.image} alt="" className="block max-h-72 w-full object-cover" />
+        <img src={popup.image} alt="" className="block max-h-72 w-full border-b-2 border-[#22170f] object-cover" />
       ) : null}
-      <div className="p-6 text-center">
-        {popup.title && <h2 id="promo-popup-title" className="font-display text-3xl leading-tight">{popup.title}</h2>}
-        {popup.text && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[#bdb3a4]">{popup.text}</p>}
+      <div className="bg-[#f2b53a] p-6 text-center">
+        {popup.title && <h2 id="promo-popup-title" className="font-display text-3xl font-extrabold leading-tight tracking-[-.03em] text-[#22170f]">{popup.title}</h2>}
+        {popup.text && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[#22170f]">{popup.text}</p>}
         {popup.button_label && popup.button_link && (
-          <Link href={popup.button_link} onClick={close} className="mt-5 inline-flex min-h-12 items-center justify-center rounded-full bg-[#d9ba79] px-6 text-sm font-bold text-[#17130d] hover:bg-[#e8cd92]">
+          <Link href={popup.button_link} onClick={close} className="mt-5 inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-[#22170f] bg-[#c4431c] px-6 text-sm font-extrabold text-[#fff4e0] shadow-[4px_4px_0_#22170f] hover:bg-[#9e3313] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#c4431c]">
             {popup.button_label}
           </Link>
         )}

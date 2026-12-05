@@ -6,3 +6,60 @@
 @media(max-width:600px){.filmHero{min-height:calc(92svh - 60px)}.heroContent{width:calc(100% - 38px);padding:55px 0 88px}.heroContent h1{font-size:clamp(42px,10vw,58px);line-height:1.1}.heroContent>p:not(.eyebrow){font-size:15px;line-height:1.55}.heroActions{gap:9px;flex-wrap:wrap;margin-top:22px;padding-bottom:0}.heroActions a{min-height:47px;padding:10px 13px;font-size:12px}.heroSide{display:none}.filmControls{right:12px;bottom:11px}.filmControls button{min-height:39px}.filmShade{background:linear-gradient(0deg,#102017ed,#1520168c 60%,#14201466)}.intro{width:calc(100% - 38px);padding:55px 0 65px}.intro h2{font-size:clamp(38px,9vw,52px)}.intro p{font-size:15px;line-height:1.6;margin-top:17px}.chapters{padding:65px 20px 75px}.chapterLead{padding-bottom:32px}.chapterLead h2{font-size:39px}.chapterLead p:last-child{font-size:14px}.chapter{grid-template-columns:48px minmax(0,1fr);gap:14px;padding:27px 0}.chapterNumber{font-size:28px}.chapterText{gap:8px}.chapterText h3{font-size:27px}.chapterText>span{font-size:14px;line-height:1.6}.tableGraphic{min-height:300px}.plateOuter{width:220px;box-shadow:0 0 0 10px #f0ecda55,0 0 0 12px #47594170,0 20px 35px #33463238}.plateInner{width:155px}.plateCentre{font-size:105px}.tableCopy{padding:55px 23px}.tableCopy h2{font-size:41px}.tableCopy>p:not(.eyebrow){font-size:15px}.closing{padding:68px 22px 75px}.closing h2{font-size:42px}}
 @media(min-width:801px){.filmHero .video{object-position:center 48%;transform:scale(1.16)}}
 @media(max-width:600px){.filmHero{min-height:calc(82svh - 60px)}.heroContent{padding-block:38px 66px}.intro{padding-block:44px 50px}.chapters{padding-block:52px 60px}.chapterLead{gap:16px}.chapter{padding-block:22px}.tableCopy{padding-block:43px}.closing{padding-block:55px 61px}}
+
+/* Design v2 (bold heritage) */
+.page { background: var(--qms-paper); color: var(--qms-ink); }
+.page :focus-visible { outline: 3px solid var(--qms-chilli); outline-offset: 3px; }
+.page .eyebrow { display: inline-block; background: var(--qms-turmeric); color: var(--qms-ink); border: 2px solid var(--qms-ink); border-radius: 999px; padding: 5px 12px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .14em; }
+.page .heroContent h1, .page .intro h2, .page .chapterLead h2, .page .chapterText h3, .page .tableCopy h2, .page .closing h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.03em; }
+.page .heroContent h1 { color: #fff4e0; }
+.page .heroContent h1 em, .page .chapterLead em { font-style: italic; font-weight: 800; color: var(--qms-turmeric); }
+.page .intro em, .page .tableCopy em, .page .closing em { font-style: italic; font-weight: 800; color: var(--qms-chilli); }
+.filmHero { border-bottom: 3px solid var(--qms-ink); background: var(--qms-ink); }
+.heroContent > p:not(.eyebrow) { color: #fff4e0; }
+.heroActions a { background: var(--qms-chilli); color: #fff4e0; border: 2px solid var(--qms-ink); border-radius: 12px; box-shadow: var(--qms-sticker); font-weight: 800; }
+.heroActions a:hover { background: var(--qms-chilli-dark); transform: translate(-1px, -1px); }
+.heroActions a:last-child { background: #fff; color: var(--qms-ink); border-color: var(--qms-ink); }
+.heroActions a:last-child:hover { background: var(--qms-blush); }
+.heroSide { color: #fff4e0; }
+.filmControls button, .filmControls > span { background: var(--qms-ink); color: #fff4e0; border: 2px solid var(--qms-turmeric); }
+/* intro: paper */
+.intro { background: transparent; }
+.page .introLabel { color: var(--qms-chilli-dark); font-weight: 800; }
+.page .introLabel svg { color: var(--qms-chilli); }
+.page .intro p { color: #5d4a3b; }
+/* chapters: maroon band */
+.chapters { background: var(--qms-maroon); color: #fff4e0; border-top: 3px solid var(--qms-ink); border-bottom: 3px solid var(--qms-ink); }
+.chapterLead { border-bottom: 2px solid var(--qms-turmeric); }
+.chapterLead p:last-child { color: #fff4e0; }
+.chapter { border-bottom: 2px solid #f2b53a80; }
+.chapterNumber { color: var(--qms-turmeric); font-family: var(--font-display); font-weight: 800; }
+.chapterText p { color: var(--qms-turmeric); }
+.chapterText h3 { color: #fff4e0; }
+.chapterText > span { color: #fff4e0; }
+/* table: turmeric / leaf band */
+.table { background: var(--qms-leaf-soft); border-bottom: 3px solid var(--qms-ink); }
+.tableGraphic { background: var(--qms-turmeric); border-right: 3px solid var(--qms-ink); }
+.tableGraphic:before { background-image: radial-gradient(#22170f40 1px, transparent 1px); opacity: .5; }
+.plateOuter, .plateInner { border: 3px solid var(--qms-ink); box-shadow: 0 0 0 14px #fff4e0, 0 0 0 17px var(--qms-ink); }
+.plateInner { border: 2px dashed var(--qms-ink); box-shadow: none; }
+.plateCentre { color: var(--qms-chilli); font-weight: 800; text-shadow: 3px 3px 0 var(--qms-ink); }
+.plateStar { color: var(--qms-ink); }
+.page .tableCopy .eyebrow { color: var(--qms-ink); }
+.tableCopy > p:not(.eyebrow) { color: #3f3226; }
+.tableLinks a { background: #fffdf8; border: 2px solid var(--qms-ink); border-radius: 14px; box-shadow: var(--qms-sticker); padding: 0 16px; color: var(--qms-ink); font-weight: 800; }
+.tableLinks a:hover { background: var(--qms-blush); }
+/* closing: chilli band */
+.closing { background: var(--qms-chilli); color: #fff4e0; border-top: 3px solid var(--qms-ink); }
+.closing > svg { color: var(--qms-turmeric); }
+.closing p { color: #fff4e0; font-weight: 800; }
+.page .closing h2 { color: #fff4e0; }
+.page .closing em { color: var(--qms-turmeric); }
+.closing a { background: var(--qms-turmeric); color: var(--qms-ink); border: 2px solid var(--qms-ink); border-radius: 12px; box-shadow: var(--qms-sticker); font-weight: 800; }
+.closing a:hover { background: #ffc85a; }
+@media (max-width: 800px) { .tableGraphic { border-right: 0; border-bottom: 3px solid var(--qms-ink); } }
+@media (max-width: 767px) {
+ .heroActions a, .tableLinks a, .closing a { box-shadow: 3px 3px 0 var(--qms-ink); }
+}
+@media (prefers-reduced-motion: reduce) { .heroActions a:hover { transform: none; } }
+.page .eyebrow { width: fit-content; max-width: 100%; justify-self: start; align-self: flex-start; }
