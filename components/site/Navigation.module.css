@@ -50,3 +50,20 @@
 .panelHeader .panelLogo{width:96px;height:45px;flex:none}
 .panelHeader h2{flex:1;font-size:20px}
 .panelHeader>button{margin-left:auto}
+/* Mobile menu: a side drawer covering most of the screen, page visible behind. */
+@media (max-width: 1100px) {
+  .dialog{width:min(86vw,400px);max-width:86vw;height:100dvh;border-radius:22px 0 0 22px;box-shadow:-12px 0 40px #22170f40;border-left:3px solid #22170f}
+  .dialog::backdrop{background:#22170f80;backdrop-filter:blur(2px)}
+  .panelHeader{padding:14px 16px;border-radius:19px 0 0 0}
+  .panelHeader .panelLogo{width:84px;height:39px}
+  .panelHeader h2{font-size:17px}
+  .mobile{padding:6px 16px}
+  .mobile a{min-height:54px;font-size:19px;gap:12px}
+  .menuFoot{padding:16px;gap:6px;font-size:14px}
+  .menuFoot a,.menuFoot .signOut{min-height:42px}
+  .search{padding:18px 16px}
+}
+@media (prefers-reduced-motion:no-preference){.dialog[open] .panel{animation:qms-drawer .26s cubic-bezier(.2,.8,.2,1)}@keyframes qms-drawer{from{transform:translateX(100%)}to{transform:none}}}@media (max-width: 1100px) {
+  .dialog{position:fixed;inset:0 0 0 auto;margin:0;width:min(86vw,400px);max-width:none;box-sizing:border-box}
+  .panelHeader>button{flex:none;width:44px;height:44px;border:2px solid #22170f;border-radius:50%;background:#fff4e0}
+}
