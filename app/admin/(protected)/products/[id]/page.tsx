@@ -14,10 +14,11 @@ import {
   adminSaveProduct,
 } from '@/lib/product-actions'
 import { ScalarInput, inputClass } from '@/components/admin/ConfigFields'
-import { COMBO_TAG, NAME_PICTURE_LABEL } from '@/lib/combos'
+import { adminGetProducts } from '@/lib/admin-actions'
+import { COMBO_PACKS_LABEL, COMBO_SIZE, COMBO_TAG, COMBO_TYPE_LABEL, COMBO_WEIGHT, NAME_PICTURE_LABEL, isCombo } from '@/lib/combos'
 import type { Category, Product, ProductAttribute, ProductVariant } from '@/types'
 
-const BADGES = ['', 'Bestseller', 'New Arrival', 'Special Offer', 'Limited Edition', 'Popular']
+const BADGES = ['', 'Bestseller', 'New Arrival', 'Special Offer', 'Limited Edition', 'Popular', 'Chicken Special', 'Seafood Special', 'Value Combo']
 const ATTRIBUTE_SUGGESTIONS = ['Ingredients', 'Net weight', 'Shelf life', 'Storage', 'Allergens', 'Nutrition (per 100 g)', 'Spice level', 'Country of origin', 'FSSAI licence no.']
 const TYPES: Array<[Product['category'], string]> = [['chicken', 'Chicken'], ['seafood', 'Seafood'], ['vegetarian', 'Vegetarian'], ['spice', 'Spice mix / kitchen item']]
 
@@ -44,6 +45,7 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [tagsText, setTagsText] = useState('')
+  const [allProducts, setAllProducts] = useState<Product[]>([])
 
   const load = useCallback(async () => {
     const [item, cats] = await Promise.all([adminGetProduct(params.id), adminListCategories()])
@@ -57,6 +59,10 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
   useEffect(() => {
     load().catch((error) => toast.error(error instanceof Error ? error.message : 'Could not open this product. Please try again.'))
   }, [load])
+
+  useEffect(() => {
+    adminGetProducts().then(setAllProducts).catch(() => setAllProducts([]))
+  }, [])
 
   if (!product) return <p className="py-16 text-center text-sm text-white/40"><Loader2 size={16} className="mr-2 inline animate-spin" />Loading…</p>
 
@@ -72,7 +78,32 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
   // Combo Mania: the "combo" search word, and the optional name picture (stored as a hidden fact).
   const tagList = tagsText.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean)
   const isComboProduct = tagList.includes(COMBO_TAG)
-  const setCombo = (on: boolean) => setTagsText((on ? Array.from(new Set([...tagList, COMBO_TAG])) : tagList.filter((tag) => tag !== COMBO_TAG)).join(', '))
+  const setCombo = (on: boolean) => {
+    setTagsText((on ? Array.from(new Set([...tagList, COMBO_TAG])) : tagList.filter((tag) => tag !== COMBO_TAG)).join(', '))
+    if (on) setProduct({ ...product, stock_mode: 'shared', variants: variants.length ? variants : [{ weight_grams: COMBO_WEIGHT, label: '4 packs', price: 0, original_price: 0 }] })
+  }
+  const comboIndex = Math.max(0, variants.findIndex((variant) => variant.weight_grams === COMBO_WEIGHT))
+  const comboVariant: ProductVariant | undefined = variants[comboIndex]
+  const setComboPrice = (patch: Partial<ProductVariant>) => {
+    if (comboVariant) setVariant(comboIndex, patch)
+    else set('variants', [{ weight_grams: COMBO_WEIGHT, label: '4 packs', price: 0, original_price: 0, ...patch }])
+  }
+  const attrKey = (item: ProductAttribute, label: string) => item.label.trim().toLowerCase() === label.toLowerCase()
+  const setHiddenFact = (label: string, value: string) => {
+    const rest = attributes.filter((item) => !attrKey(item, label))
+    set('attributes', value ? [...rest, { label, value }] : rest)
+  }
+  const comboPackSlugs = (attributes.find((item) => attrKey(item, COMBO_PACKS_LABEL))?.value ?? '').split(',').map((slug) => slug.trim()).filter(Boolean)
+  const comboTypeValue = attributes.find((item) => attrKey(item, COMBO_TYPE_LABEL))?.value ?? ''
+  const insideChoices = allProducts.filter((item) => !isCombo(item) && item.id !== product.id)
+  const setPackSlot = (slot: number, slug: string) => {
+    const next = Array.from({ length: COMBO_SIZE }, (_, i) => comboPackSlugs[i] ?? '')
+    next[slot] = slug
+    setHiddenFact(COMBO_PACKS_LABEL, next.filter(Boolean).join(', '))
+  }
+  const chosenProducts = comboPackSlugs.map((slug) => allProducts.find((item) => item.slug === slug))
+  const hasAllChosen = comboPackSlugs.length > 0 && chosenProducts.every((item) => item && (item.variants ?? []).length > 0)
+  const separateTotal = hasAllChosen ? chosenProducts.reduce((sum, item) => sum + Math.min(...(item!.variants ?? []).map((variant) => Number(variant.price) || 0)), 0) : 0
   const isNamePicture = (item: ProductAttribute) => item.label.trim().toLowerCase() === NAME_PICTURE_LABEL.toLowerCase()
   const namePictureValue = attributes.find(isNamePicture)?.value ?? ''
   const setNamePicture = (url: string) => {
@@ -180,7 +211,7 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
             </div>
           </div>
           <label className="flex items-center gap-3 self-end py-2 text-sm text-white/85">
-            <input type="checkbox" className="h-5 w-5 accent-[#c4431c]" checked={product.is_bestseller === true} onChange={(event) => set('is_bestseller', event.target.checked)} /> Best seller (shows in the best seller list on the homepage)
+            <input type="checkbox" className="h-5 w-5 accent-[#c4431c]" checked={product.is_bestseller === true} onChange={(event) => set('is_bestseller', event.target.checked)} /> {isComboProduct ? 'Featured combo (shown first)' : 'Best seller (shows in the best seller list on the homepage)'}
           </label>
         </div>
       </section>
@@ -213,6 +244,57 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
               <ScalarInput idPrefix="p-name-picture" field={{ name: 'name_picture', label: 'Name picture (optional): fancy title artwork shown instead of the plain name', type: 'image', folder: 'media' }} value={namePictureValue} onChange={(value) => setNamePicture(String(value ?? ''))} />
             </div>
           )}
+
+          {isComboProduct && (
+            <div className="mt-4 space-y-4 rounded-lg border border-[#ecd29f] bg-white p-4">
+              <h3 className="text-base font-semibold text-[#1f1a14]">Combo price and packs</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="combo-price" className="mb-1 block text-sm font-semibold text-[#1f1a14]">Combo price ₹</label>
+                  <input id="combo-price" type="number" min={1} className={inputClass} value={comboVariant?.price ?? ''} onChange={(event) => setComboPrice({ price: Number(event.target.value) })} />
+                  {errors['variants.0.price'] && <p role="alert" className="mt-1 text-xs text-red-700">{errors['variants.0.price']}</p>}
+                  {errors.variants && <p role="alert" className="mt-1 text-xs text-red-700">{errors.variants}</p>}
+                </div>
+                <div>
+                  <label htmlFor="combo-mrp" className="mb-1 block text-sm font-semibold text-[#1f1a14]">MRP ₹ (optional, price before discount)</label>
+                  <input id="combo-mrp" type="number" min={1} className={inputClass} value={comboVariant?.original_price ?? ''} onChange={(event) => setComboPrice({ original_price: Number(event.target.value) })} />
+                  {errors['variants.0.original_price'] && <p role="alert" className="mt-1 text-xs text-red-700">{errors['variants.0.original_price']}</p>}
+                </div>
+              </div>
+              <p className="mt-1 text-xs text-[#6b5c4d]">Customers pay this price for all 4 packs. Leave MRP the same as the price if you don't want to show a discount.</p>
+              <div className="max-w-xs">
+                <label htmlFor="combo-stock" className="mb-1 block text-sm font-semibold text-[#1f1a14]">How many combo boxes can you sell?</label>
+                {perVariant ? (
+                  <button type="button" className="text-sm font-semibold text-[#c4431c] underline" onClick={() => set('stock_mode', 'shared')}>Count one stock for the whole combo</button>
+                ) : (
+                  <input id="combo-stock" type="number" min={0} className={inputClass} value={product.stock_qty} onChange={(event) => set('stock_qty', Number(event.target.value))} />
+                )}
+                <p className="mt-1 text-xs text-[#6b5c4d]">It also stops automatically when any of the 4 packs runs out.</p>
+                {errors.stock_qty && <p role="alert" className="mt-1 text-xs text-red-700">{errors.stock_qty}</p>}
+              </div>
+              <div>
+                <p className="mb-1 text-sm font-semibold text-[#1f1a14]">Products inside (pick 4)</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {Array.from({ length: COMBO_SIZE }, (_, slot) => {
+                    const value = comboPackSlugs[slot] ?? ''
+                    return (
+                      <select key={slot} aria-label={`Product inside ${slot + 1}`} className={inputClass} value={value} onChange={(event) => setPackSlot(slot, event.target.value)}>
+                        <option value="">Choose a product</option>
+                        {value && !insideChoices.some((item) => item.slug === value) && <option value={value}>{value} (not found)</option>}
+                        {insideChoices.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
+                      </select>
+                    )
+                  })}
+                </div>
+                {errors.combo_packs && <p role="alert" className="mt-1 text-xs text-red-700">{errors.combo_packs}</p>}
+                {hasAllChosen && <p className="mt-1 text-xs text-[#6b5c4d]">Sold one by one, the smallest packs of these cost ₹{separateTotal} in total.</p>}
+              </div>
+              <div className="max-w-sm">
+                <label htmlFor="combo-type" className="mb-1 block text-sm font-semibold text-[#1f1a14]">Combo type (small heading on the card)</label>
+                <input id="combo-type" className={inputClass} maxLength={40} placeholder="Chicken Special" value={comboTypeValue} onChange={(event) => setHiddenFact(COMBO_TYPE_LABEL, event.target.value)} />
+              </div>
+            </div>
+          )}
         </div>
         <p className="mb-1 mt-3 text-sm text-white/90">More pictures (optional)</p>
         <ol className="space-y-2">
@@ -232,6 +314,7 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
         </div>
       </section>
 
+      {!isComboProduct && (
       <section className={section} aria-labelledby="packs">
         <h2 id="packs" className="mb-3 text-lg font-semibold text-white">Sizes, prices and stock</h2>
         <fieldset className="mb-4">
@@ -275,13 +358,14 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
         )}
         <p className="mt-3 text-xs text-white/40">You can also turn off the 200 g, 500 g and 1 kg sizes for all products in Shop controls.</p>
       </section>
+      )}
 
       <section className={section} aria-labelledby="details">
         <h2 id="details" className="mb-1 text-lg font-semibold text-white">More facts about this product</h2>
         <p className="mb-3 text-xs text-white/45">Shown on the product page. For example: what is inside, how long it lasts, and how to store it.</p>
         <datalist id="attribute-suggestions">{ATTRIBUTE_SUGGESTIONS.map((label) => <option key={label} value={label} />)}</datalist>
         <div className="space-y-2">
-          {attributes.map((item, index) => isNamePicture(item) ? null : (
+          {attributes.map((item, index) => [NAME_PICTURE_LABEL, COMBO_PACKS_LABEL, COMBO_TYPE_LABEL].some((label) => attrKey(item, label)) ? null : (
             <div key={index} className="grid gap-2 rounded-[2px] border border-white/10 bg-black/30 p-3 sm:grid-cols-[200px_1fr_auto]">
               <div><input aria-label={`Fact ${index + 1} title`} list="attribute-suggestions" className={inputClass} maxLength={40} placeholder="Ingredients" value={item.label} onChange={(event) => setAttribute(index, { label: event.target.value })} /><FieldError message={errors[`attributes.${index}.label`]} /></div>
               <div><textarea aria-label={`Fact ${index + 1} text`} rows={2} className={inputClass} maxLength={500} value={item.value} onChange={(event) => setAttribute(index, { value: event.target.value })} /><FieldError message={errors[`attributes.${index}.value`]} /></div>

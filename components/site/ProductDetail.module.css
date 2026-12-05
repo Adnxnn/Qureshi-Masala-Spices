@@ -215,3 +215,16 @@
 @media (min-width: 768px) { .comboGallery { max-height: none; } }
 @media (max-width: 767px) { .comboGallery { padding: 18px 12px 34px; } .titleArt { height: 72px; } .titleRow { flex-wrap: wrap; } }
 .enquire{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;margin:6px 0 18px;font-size:16px}
+
+/* Combo contents */
+.bundle { margin: 0 0 20px; }
+.bundle h2 { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+.bundle ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bundle li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px; border: 2px solid #22170f26; border-radius: 12px; background: #fffdf8; }
+.bundle li a { font-size: 14px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.bundle li a:hover { text-decoration: underline; }
+.bundle li small { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #f1ece0; color: #8a7563; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.bundleOut { opacity: .75; }
+.bundleImage { flex: none; width: 48px; height: 48px; object-fit: contain; border-radius: 8px; background: #fff3d4; }
+.comboPackText { margin: 0 0 20px; font-size: 14px; }
+@media (max-width: 520px) { .bundle ul { grid-template-columns: 1fr; } }

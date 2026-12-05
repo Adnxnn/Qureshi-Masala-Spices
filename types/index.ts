@@ -44,8 +44,11 @@ export type Product = {
   publish_at?: string | null
   unpublish_at?: string | null
   archived_at?: string | null
+  // Combos only: the products inside (added by the server, not stored).
+  bundle?: ComboItem[]
 }
-
+// One product inside a combo. `stock` is that product's stock right now.
+export type ComboItem = { id: string; slug: string; name: string; image_url: string; stock: number }
 export type OrderStatus =
   | 'awaiting_payment' // prepaid order created, payment not yet received
   | 'pending'

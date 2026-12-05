@@ -3,7 +3,7 @@ import type { Product } from '@/types'
 export const generateSlug = (name: string) => name.toLowerCase().replace(/\s+/g, '-')
 
 export const formatWeight = (grams: number) =>
-  grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
+  grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
 
 export const formatPrice = (amount: number) =>
   new Intl.NumberFormat('en-IN', {

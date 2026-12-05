@@ -9,6 +9,7 @@ import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
 import { sendOrderEmails, sendOrderStatusEmail } from './order-emails'
 import { sendLowStockAlerts } from './inventory-alerts'
 import { ensureComboMania } from './combo-seed'
+import { attachBundles, comboSlugs, isCombo, COMBO_WEIGHT } from './combos'
 import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
@@ -178,7 +179,8 @@ export async function getProducts(): Promise<Product[]> {
     .eq('is_active', true)
     .order('name')
   if (error) throw error
-  return applyStorefrontRules((data as Product[]).filter((product) => isVisibleProduct(product)), await getStoreSettings())
+  const all = data as Product[]
+  return attachBundles(applyStorefrontRules(all.filter((product) => isVisibleProduct(product)), await getStoreSettings()), all.filter((product) => isVisibleProduct(product)))
 }
 
 export async function getProductBySlug(slug: string) {
@@ -190,7 +192,11 @@ export async function getProductBySlug(slug: string) {
     .single()
   if (error) throw error
   if (!isVisibleProduct(data as Product)) return null
-  return applyStorefrontRules([data as Product], await getStoreSettings())[0] ?? null
+  const product = applyStorefrontRules([data as Product], await getStoreSettings())[0] ?? null
+  if (!product || !isCombo(product) || comboSlugs(product).length === 0) return product
+  // Combos: load the packs inside so the page can list them and check stock.
+  const { data: parts } = await supabase.from('products').select('*').in('slug', comboSlugs(product))
+  return attachBundles([product], ((parts ?? []) as Product[]).filter((part) => isVisibleProduct(part)))[0]
 }
 
 // Admin functions (the rest live in lib/admin-actions.ts, which enforces admin access)
@@ -632,11 +638,30 @@ export async function placeOrder(
     const productIds = Array.from(new Set(formData.items.map(item => item.product.id)))
     const { data: rawProducts, error: productsError } = await adminSupabase
       .from('products')
-      .select('id, name, variants, stock_qty, stock_mode, is_active, archived_at, publish_at, unpublish_at, category_ids')
+      .select('id, name, slug, tags, attributes, variants, stock_qty, stock_mode, is_active, archived_at, publish_at, unpublish_at, category_ids')
       .in('id', productIds)
     const products = rawProducts as unknown as Product[] | null
     if (productsError || !products || products.length !== productIds.length || products.some(product => !isVisibleProduct(product))) {
       return { success: false, error: 'A product in your bag is no longer available. Please refresh your bag.' }
+    }
+    // Combos: load the packs inside. Their stock is taken when the combo is ordered.
+    const comboParts = new Map<string, Product[]>()
+    const partSlugs = Array.from(new Set(products.filter(product => isCombo(product)).flatMap(product => comboSlugs(product))))
+    if (partSlugs.length) {
+      const { data: rawParts } = await adminSupabase
+        .from('products')
+        .select('id, name, slug, variants, stock_qty, stock_mode, is_active, archived_at, publish_at, unpublish_at, category_ids')
+        .in('slug', partSlugs)
+      const parts = (rawParts ?? []) as unknown as Product[]
+      for (const combo of products.filter(product => isCombo(product))) {
+        const inside = comboSlugs(combo).map(slug => parts.find(part => part.slug === slug))
+        if (inside.length === 0) continue
+        if (inside.some(part => !part || !isVisibleProduct(part) || part.stock_qty <= 0)) {
+          return { success: false, error: `${combo.name} is not available right now because one of its packs is sold out. Please remove it from your bag.` }
+        }
+        comboParts.set(combo.id, inside as Product[])
+      }
+      for (const part of parts) if (!products.some(product => product.id === part.id)) products.push(part)
     }
     // Deal-of-the-day prices are applied here too, so checkout charges the shown price.
   const byId = new Map(applyDeal(products, getActiveDeal(storeSettings)).map(product => [product.id, product]))
@@ -651,7 +676,16 @@ export async function placeOrder(
       }
       quantities.set(product.id, (quantities.get(product.id) ?? 0) + item.quantity)
       rpcItems.push({ product_id: product.id, product_name: product.name, variant_weight_grams: variant.weight_grams, quantity: item.quantity, unit_price: variant.price })
-      verifiedItems.push({ ...item, product: { ...item.product, name: product.name }, variant })
+      const inside = comboParts.get(product.id)
+      if (inside) {
+        // One ₹0 line per pack inside, so place_order takes (and a cancel returns) their stock.
+        for (const part of inside) {
+          const partWeight = part.stock_mode === 'per_variant' ? Math.min(...part.variants.map(entry => entry.weight_grams)) : COMBO_WEIGHT
+          quantities.set(part.id, (quantities.get(part.id) ?? 0) + item.quantity)
+          rpcItems.push({ product_id: part.id, product_name: `${part.name} (in ${product.name})`, variant_weight_grams: partWeight, quantity: item.quantity, unit_price: 0 })
+        }
+      }
+      verifiedItems.push({ ...item, product: { ...item.product, name: inside ? `${product.name}: ${inside.map(part => part.name).join(' + ')}` : product.name }, variant })
     }
     // Shared stock: total per product. Per-size stock: per pack size.
     const perSize = new Map<string, number>()
@@ -675,7 +709,8 @@ export async function placeOrder(
     ])
     const categoryIds = new Map(products.map(product => [product.id, product.category_ids ?? []]))
     const pricing = applyPromotions(
-      rpcItems.map(item => ({ product_id: item.product_id, category_ids: categoryIds.get(item.product_id) ?? [], unit_price: item.unit_price, quantity: item.quantity })),
+      // Packs inside a combo (₹0 lines) never count towards offers.
+      rpcItems.filter(item => item.unit_price > 0).map(item => ({ product_id: item.product_id, category_ids: categoryIds.get(item.product_id) ?? [], unit_price: item.unit_price, quantity: item.quantity })),
       promotions,
       promoContext,
     )

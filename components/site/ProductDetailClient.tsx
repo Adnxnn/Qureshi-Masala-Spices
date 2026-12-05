@@ -12,12 +12,12 @@ import { productUseLabel } from '@/lib/shop-discovery'
 import FavoriteButton from './FavoriteButton'
 import ShareButton from './ShareButton'
 import { useSiteConfig } from '@/lib/site-config-client'
-import { isCombo, namePicture, visibleAttributes } from '@/lib/combos'
+import { COMBO_SIZE, comboType, isCombo, namePicture, visibleAttributes } from '@/lib/combos'
 import ProductMedia, { ProductThumbnails } from './ProductMedia'
 import { isSoldOut, quantityInCart, variantLabel, variantStock } from '@/lib/stock'
 import styles from './ProductDetail.module.css'
 
-const weight = (grams: number) => grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
+const weight = (grams: number) => grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
 const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value)
 
 type RelatedRecipe = { name: string; slug: string; image: string | null; time: number | null }
@@ -31,6 +31,8 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
   const combo = isCombo(product)
   const priceSoon = combo && product.variants.length === 0
   const { business } = useSiteConfig()
+  const kicker = combo ? comboType(product) : null
+  const bundle = combo ? product.bundle ?? [] : []
   const titleArt = combo ? namePicture(product) : null
   const [hydrated, setHydrated] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -72,7 +74,7 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
         <ProductMedia videoUrl={product.video_url} name={product.name} />
         </div>
         <div className={styles.details}>
-          <p className={styles.eyebrow}>{combo ? 'Combo Mania' : productUseLabel(product)}</p>
+          <p className={styles.eyebrow}>{combo ? kicker || 'Combo Mania' : productUseLabel(product)}</p>
           <div className={styles.titleRow}>
             <h1>{titleArt ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={titleArt} alt={product.name} className={styles.titleArt} /></> : product.name}</h1>
             <ShareButton path={`/product/${product.slug}`} title={product.name} text={`${product.name} from QMS`} className={styles.shareButton} label="Share" showLabel />
@@ -86,7 +88,9 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
           </> : <>
           <div className={styles.price}><strong>{variant ? money(variant.price) : 'Unavailable'}</strong>{variant && variant.original_price > variant.price && <del>{money(variant.original_price)}</del>}</div>
           <p className={styles.availability}>{isSoldOut(product) ? 'This blend is currently unavailable.' : unavailable ? 'This pack size is sold out. Try another size.' : remaining < 1 ? 'All available packs are already in your cart.' : 'Available to order'}</p>
-          {variant && <fieldset className={styles.sizes}><legend>Choose your pack</legend><div>{product.variants.map((option, index) => <button type="button" key={option.weight_grams} aria-pressed={selected === index} disabled={isSoldOut(product)} onClick={() => { setSelected(index); setFeedback(''); setQuantity(1) }}><span>{variantLabel(option)}</span><small>{variantStock(product, option) > 0 ? money(option.price) : 'Sold out'}</small>{selected === index && <Check size={16} aria-hidden="true" />}</button>)}</div></fieldset>}
+          {combo && bundle.length > 0 && <section className={styles.bundle} aria-labelledby="bundle-title"><h2 id="bundle-title">In this combo ({bundle.length || COMBO_SIZE} products)</h2><ul>{bundle.map(item => <li key={item.slug} className={item.stock <= 0 ? styles.bundleOut : undefined}>{item.image_url ? <Image src={item.image_url} alt="" width={48} height={48} className={styles.bundleImage} /> : null}<Link href={`/product/${item.slug}`}>{item.name}</Link>{item.stock <= 0 && <small>Sold out</small>}</li>)}</ul></section>}
+          {variant && combo && <p className={styles.comboPackText}>Pack: <strong>{variantLabel(variant)}</strong></p>}
+          {variant && !combo && <fieldset className={styles.sizes}><legend>Choose your pack</legend><div>{product.variants.map((option, index) => <button type="button" key={option.weight_grams} aria-pressed={selected === index} disabled={isSoldOut(product)} onClick={() => { setSelected(index); setFeedback(''); setQuantity(1) }}><span>{variantLabel(option)}</span><small>{variantStock(product, option) > 0 ? money(option.price) : 'Sold out'}</small>{selected === index && <Check size={16} aria-hidden="true" />}</button>)}</div></fieldset>}
           <div className={styles.purchase}>
             <div className={styles.quantity} aria-label="Quantity">
               <button type="button" aria-label="Decrease quantity" disabled={count <= 1 || disabled} onClick={() => setQuantity(count - 1)}><Minus size={18} /></button>

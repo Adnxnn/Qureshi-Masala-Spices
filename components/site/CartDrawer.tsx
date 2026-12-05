@@ -8,6 +8,7 @@ import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 import { useCart } from '@/lib/cart'
 import { useCartDrawer } from '@/lib/cart-drawer'
 import { useSiteConfig } from '@/lib/site-config-client'
+import { isCombo } from '@/lib/combos'
 import { remainingStock, variantLabel } from '@/lib/stock'
 import styles from './Navigation.module.css'
 
@@ -86,6 +87,8 @@ export default function CartDrawer() {
             <ul className={styles.cartItems}>
               {items.map((item) => {
                 const canAdd = remainingStock(items, item.product, item.variant) > 0
+                const combo = isCombo(item.product)
+                const packs = item.product.bundle ?? []
                 return (
                   <li key={`${item.product.id}-${item.variant.weight_grams}`} className={styles.cartItem}>
                     <div className={styles.cartThumb}>
@@ -93,7 +96,8 @@ export default function CartDrawer() {
                     </div>
                     <div className={styles.cartInfo}>
                       <h3><Link href={`/product/${item.product.slug}`} onClick={hide}>{item.product.name}</Link></h3>
-                      <p>{variantLabel(item.variant)} · {money(item.variant.price)}</p>
+                      {combo && <p className={styles.cartComboNames}>{packs.length > 0 ? `${packs.length} products inside: ${packs.map((pack) => pack.name).join(', ')}` : '4 products inside'}</p>}
+                      <p>{combo ? 'Combo · 4 packs' : variantLabel(item.variant)} · {money(item.variant.price)}</p>
                       <div className={styles.quantity}>
                         <button type="button" aria-label={`One less ${item.product.name}`} onClick={() => updateQty(item.product.id, item.variant.weight_grams, item.quantity - 1)}><Minus size={16} /></button>
                         <span aria-label="Quantity">{item.quantity}</span>

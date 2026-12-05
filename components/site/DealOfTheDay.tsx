@@ -9,7 +9,7 @@ import storefront from './Storefront.module.css'
 import styles from './HomeExtras.module.css'
 
 function formatWeight(grams: number) {
-  return grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
+  return grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
 }
 
 function remaining(endsAt: string) {

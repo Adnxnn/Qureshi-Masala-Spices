@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Invoice', robots: { index: false, follow: false } }
 
 const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(value)
-const weight = (grams: number) => (grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`)
+const weight = (grams: number) => (grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`)
 
 const PAYMENT_TEXT: Record<string, string> = {
   paid: 'Paid online',

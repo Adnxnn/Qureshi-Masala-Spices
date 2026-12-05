@@ -180,6 +180,40 @@ export const CONFIG_GROUPS = [
     defaults: { enabled: false, title: '', text: '', image: '', button_label: '', button_link: '', pages: 'home', delay_seconds: 4, frequency_days: 3, starts_at: '', ends_at: '' },
   },
   {
+    key: 'campaign_popup',
+    label: 'Campaign popup (Combo Mania)',
+    description: 'A campaign popup that each visitor sees only once per campaign. Changing "Campaign name" shows it again to everyone.',
+    section: 'storefront',
+    fields: [
+      { name: 'enabled', label: 'Show the campaign popup', type: 'boolean' },
+      { name: 'campaign_id', label: 'Campaign name', type: 'text', maxLength: 40, required: true, help: 'Change this (e.g. combo-mania-2) to start a new campaign; every visitor will see the popup once again.' },
+      { name: 'heading', label: 'Heading', type: 'text', maxLength: 60 },
+      { name: 'subheading', label: 'Subheading', type: 'text', maxLength: 80 },
+      { name: 'text', label: 'Words in the popup', type: 'textarea', maxLength: 300 },
+      { name: 'price_label', label: 'Price badge (shown as "Starting at …")', type: 'text', maxLength: 20, help: 'Leave empty to hide the badge.' },
+      { name: 'image', label: 'Picture', type: 'image', folder: 'banners' },
+      { name: 'button_label', label: 'Button text', type: 'text', maxLength: 30 },
+      { name: 'button_link', label: 'Where the button goes', type: 'link', maxLength: 200, placeholder: '/combo-mania' },
+      { name: 'delay_seconds', label: 'Wait this long before showing (seconds)', type: 'number', min: 0, max: 120, step: 1 },
+      { name: 'starts_at', label: 'Show from (optional)', type: 'datetime' },
+      { name: 'ends_at', label: 'Show until (optional)', type: 'datetime' },
+    ],
+    defaults: {
+      enabled: true,
+      campaign_id: 'combo-mania-2026',
+      heading: 'COMBO MANIA!',
+      subheading: 'Four Favourites. One Delicious Deal.',
+      text: 'Your favourite chicken and fish masalas are now available together in exciting combo packs. Explore our special combinations starting at ₹129!',
+      price_label: '₹129',
+      image: '/images/combos/combo-mania-hero.png',
+      button_label: 'EXPLORE COMBOS',
+      button_link: '/combo-mania',
+      delay_seconds: 8,
+      starts_at: '',
+      ends_at: '',
+    },
+  },
+  {
     key: 'header',
     label: 'Top of the page and menu',
     description: 'The logo and the menu links at the top of every page.',
@@ -421,6 +455,7 @@ export type ConfigValues = {
   announcement: { enabled: boolean; messages: Array<{ text: string; link: string }>; countdown_ends_at: string; background: string; text_color: string; starts_at: string; ends_at: string }
   banners: { items: BannerItem[] }
   popup: { enabled: boolean; title: string; text: string; image: string; button_label: string; button_link: string; pages: 'home' | 'all'; delay_seconds: number; frequency_days: number; starts_at: string; ends_at: string }
+  campaign_popup: { enabled: boolean; campaign_id: string; heading: string; subheading: string; text: string; price_label: string; image: string; button_label: string; button_link: string; delay_seconds: number; starts_at: string; ends_at: string }
   header: { logo_url: string; menu: LinkItem[] }
   footer: { signoff_title: string; signoff_highlight: string; signoff_sub: string; intro: string; links: Array<LinkItem & { column: string }>; copyright: string }
   customer_segments: { regular_min_orders: number; vip_min_orders: number; vip_min_spend: number; inactive_days: number }

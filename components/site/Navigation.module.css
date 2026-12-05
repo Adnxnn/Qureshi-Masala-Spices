@@ -106,3 +106,5 @@
 @media (max-width:600px){.cartDialog .cartItems{padding:0 16px}.cartProgress{padding:10px 16px}.cartDialog .cartFoot{padding-inline:16px}.cartDialog .cartItem{grid-template-columns:64px minmax(0,1fr) auto;gap:10px}.cartThumb{width:64px;height:64px}}
 .cartDialog .cartFoot>button.primary{display:flex;margin:0;gap:10px}
 .cartDialog .cartFoot>button.cartKeep{margin:8px auto 0}
+
+.cartInfo .cartComboNames{font-size:12px;line-height:1.35;color:#85705e;margin:2px 0 4px;overflow-wrap:anywhere}

@@ -14,6 +14,7 @@ import { openCashfreeCheckout } from "@/lib/cashfree-client";
 type CartPreview = Awaited<ReturnType<typeof previewCartTotals>>;
 const cartLines = (items: CartItem[]) => items.map(item => ({ product_id: item.product.id, weight_grams: item.variant.weight_grams, quantity: item.quantity }));
 import { useSiteConfig } from "@/lib/site-config-client";
+import { isCombo } from "@/lib/combos";
 import { quantityInCart, variantStock } from "@/lib/stock";
 import { formatOrderNumber } from "@/lib/order-number";
 import type { CartItem, PlaceOrderPayload, User } from "@/types";
@@ -32,7 +33,8 @@ const checkoutSchema = z.object({
 type CheckoutFormData = z.infer<typeof checkoutSchema>;
 type OrderTotals = { subtotal: number; deliveryCharge: number; discount: number; total: number };
 const money = (amount: number) => `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-const formatWeight = (grams: number) => grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`;
+const comboNames = (product: CartItem['product']) => (product.bundle ?? []).map(pack => pack.name);
+const formatWeight = (grams: number) => grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`;
 
 function CheckoutInput({ id, label, placeholder, type = "text", autoComplete, register, errors }: {
   id: keyof CheckoutFormData; label: string; placeholder: string; type?: string; autoComplete?: string;
@@ -58,7 +60,8 @@ function CartProductRow({ item, updateQuantity, removeProduct }: {
     <div className={styles.productImage}><Image src={product.image_url} alt={product.name} width={110} height={130} /></div>
     <div className={styles.productInfo}>
       <h3>{product.name}</h3>
-      <p>{formatWeight(variant.weight_grams)} pack <span aria-hidden="true">·</span> {money(variant.price)} each</p>
+      <p>{isCombo(product) ? 'Combo of 4 packs' : `${formatWeight(variant.weight_grams)} pack`} <span aria-hidden="true">·</span> {money(variant.price)} each</p>
+      {isCombo(product) && comboNames(product).length > 0 && <small className={styles.comboNames}>{comboNames(product).join(', ')}</small>}
       <button type="button" className={styles.remove} aria-label={`Remove ${product.name}`} onClick={() => removeProduct(product.id, variant.weight_grams)}><Trash2 size={14} /> Remove</button>
     </div>
     <div className={styles.productActions}>
@@ -81,7 +84,7 @@ function OrderSuccess({ orderId, orderItems, orderTotals, openWhatsApp }: {
       <p className={styles.kicker}>ORDER REQUEST RECEIVED</p>
       <h1>Thank you.<br /><em>Your table awaits.</em></h1>
       <p className={styles.successLead}>Your request has been saved as <strong>{orderId}</strong>. Continue to WhatsApp so our team can confirm availability, delivery charge and timing before you pay.</p>
-      <div className={styles.successItems}>{orderItems.map(item => <div key={`${item.product.id}-${item.variant.weight_grams}`}><span>{item.product.name} · {formatWeight(item.variant.weight_grams)} × {item.quantity}</span><strong>{money(item.variant.price * item.quantity)}</strong></div>)}</div>
+      <div className={styles.successItems}>{orderItems.map(item => <div key={`${item.product.id}-${item.variant.weight_grams}`}><span>{item.product.name} · {isCombo(item.product) ? 'Combo of 4 packs' : formatWeight(item.variant.weight_grams)} × {item.quantity}{isCombo(item.product) && comboNames(item.product).length > 0 && <small className={styles.comboNames}>{comboNames(item.product).join(', ')}</small>}</span><strong>{money(item.variant.price * item.quantity)}</strong></div>)}</div>
       <div className={styles.successTotal}><span>Product total · delivery extra</span><strong>{money(orderTotals?.total ?? 0)}</strong></div>
       <button type="button" className={styles.submit} onClick={openWhatsApp}><MessageCircle size={19} /> Continue to WhatsApp <ArrowRight size={18} /></button>
       <Link href="/shop" className={styles.successLink}>Continue exploring spices</Link>
@@ -242,9 +245,9 @@ export default function OrderPage() {
     const products = orderItems
       .map(
         (item) =>
-          `• ${item.product.name} (${formatWeight(
+          `• ${item.product.name} (${isCombo(item.product) ? 'Combo of 4 packs' : formatWeight(
             item.variant.weight_grams,
-          )}) × ${item.quantity} = ₹${item.variant.price * item.quantity}`,
+          )}) × ${item.quantity} = ₹${item.variant.price * item.quantity}${isCombo(item.product) && comboNames(item.product).length > 0 ? `: ${comboNames(item.product).join(' + ')}` : ''}`,
       )
       .join("\n");
 
@@ -473,7 +476,7 @@ Please confirm this order.`,
           <div className={styles.summary}>
             <div className={styles.summaryHead}><p className={styles.sectionIndex}>03 / THE FINISHING TOUCH</p><h2 id="summary-heading">Your order</h2><p>Review the numbers before you send.</p></div>
             <div className={styles.summaryBody}>
-              <div className={styles.miniItems}>{items.map(item => <div key={`${item.product.id}-${item.variant.weight_grams}`}><span>{item.product.name} <small>{formatWeight(item.variant.weight_grams)} × {item.quantity}</small></span><strong>{money(item.variant.price * item.quantity)}</strong></div>)}</div>
+              <div className={styles.miniItems}>{items.map(item => <div key={`${item.product.id}-${item.variant.weight_grams}`}><span>{item.product.name} <small>{isCombo(item.product) ? 'Combo of 4 packs' : formatWeight(item.variant.weight_grams)} × {item.quantity}</small>{isCombo(item.product) && comboNames(item.product).length > 0 && <small className={styles.comboNames}>{comboNames(item.product).join(', ')}</small>}</span><strong>{money(item.variant.price * item.quantity)}</strong></div>)}</div>
               <div className={styles.promo}>{appliedPromoCode ? <div className={styles.applied}><span><Check size={16} /> {appliedPromoCode.code} applied</span><button type="button" onClick={handleRemovePromo}>Remove</button></div> : <><label htmlFor="promo-code">Have a promo code?</label><div className={styles.promoEntry}><input id="promo-code" value={promoInput} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void handleApplyPromo() } }} onChange={event => { setPromoInput(event.target.value); setPromoError('') }} placeholder="Enter your code" /><button type="button" disabled={applyingPromo} onClick={handleApplyPromo}>{applyingPromo ? 'Checking…' : 'Apply'}</button></div>{promoError && <p role="alert" className={styles.error}>{promoError}</p>}</>}</div>
               <div className={styles.totals}><div><span>Spices subtotal</span><strong>{money(currentTotals.subtotal)}</strong></div>{preview && preview.applied.length > 0 ? preview.applied.map(offer => <div key={offer.id} className={styles.discount}><span>{offer.code ? `Code ${offer.code}` : offer.name}</span><strong>−{money(offer.amount)}</strong></div>) : currentTotals.discount > 0 && <div className={styles.discount}><span>Discount</span><strong>−{money(currentTotals.discount)}</strong></div>}<div className={styles.totalLine}><span>Product total</span><strong>{money(currentTotals.total)}</strong></div><p>{prepaid ? 'You pay this amount now. Your order is confirmed once payment succeeds.' : 'Delivery charge is quoted separately on WhatsApp before you confirm.'}</p></div>
               {!minimumReached && <p className={styles.minimumHint}>Minimum order {money(MINIMUM_ORDER_AMOUNT)} after discounts · add {money(amountRemaining)} more to continue.</p>}

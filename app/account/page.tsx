@@ -71,7 +71,7 @@ function formatCurrency(value: number) {
 }
 
 function formatWeight(grams: number) {
-  return grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`
+  return grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`
 }
 
 function CompletePayment({ orderId }: { orderId: string }) {

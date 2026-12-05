@@ -13,6 +13,7 @@ import Footer from '@/components/site/Footer'
 import PreviewBar from '@/components/site/PreviewBar'
 import AnnouncementBar from '@/components/site/AnnouncementBar'
 import PromoPopup from '@/components/site/PromoPopup'
+import CampaignPopup from '@/components/site/CampaignPopup'
 import { SiteConfigProvider } from '@/lib/site-config-client'
 import type { ConfigValues } from '@/lib/config-registry'
 
@@ -60,6 +61,7 @@ export default function ClientLayout({
       <PremiumCartNotification />
       <MinimumOrderUnlock />
       <PromoPopup />
+      <CampaignPopup />
       <Footer />
       </FavoritesFeedbackProvider>
     </CartNotificationsProvider>

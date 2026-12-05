@@ -1,0 +1,165 @@
+.dialog {
+  padding: 0;
+  border: 3px solid var(--qms-ink, #22170f);
+  border-radius: 24px;
+  background: var(--qms-paper, #fbf5ea);
+  color: var(--qms-ink, #22170f);
+  box-shadow: 8px 8px 0 var(--qms-ink, #22170f);
+  width: min(760px, calc(100vw - 32px));
+  max-width: 760px;
+  max-height: 88vh;
+  overflow: hidden;
+  margin: auto;
+  animation: pop 0.28s ease-out;
+}
+
+.dialog::backdrop {
+  background: rgba(34, 23, 15, 0.55);
+  animation: fade 0.25s ease-out;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-height: calc(88vh - 6px);
+  overflow-y: auto;
+}
+
+.closeButton {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--qms-ink, #22170f);
+  border-radius: 50%;
+  background: var(--qms-paper, #fbf5ea);
+  color: var(--qms-ink, #22170f);
+  cursor: pointer;
+}
+
+.closeButton:hover { background: var(--qms-turmeric, #f2b53a); }
+.closeButton:focus-visible,
+.cta:focus-visible,
+.later:focus-visible { outline: 3px solid var(--qms-chilli, #c4431c); outline-offset: 3px; }
+
+.media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  background: radial-gradient(circle at 50% 45%, #fbd36b 0%, var(--qms-turmeric, #f2b53a) 60%, #e39d1f 100%);
+  border-right: 3px solid var(--qms-ink, #22170f);
+}
+
+.image {
+  width: 100%;
+  height: auto;
+  max-height: 340px;
+  object-fit: contain;
+}
+
+.badge {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--qms-ink, #22170f);
+  color: var(--qms-turmeric, #f2b53a);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.05;
+  transform: rotate(-9deg);
+  box-shadow: 3px 3px 0 rgba(34, 23, 15, 0.35);
+}
+
+.badgeSmall { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.badgePrice { font-family: var(--font-display), serif; font-weight: 800; font-size: 1.5rem; }
+
+.body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 36px 28px 28px;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-display), serif;
+  font-weight: 800;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 0.98;
+  color: var(--qms-chilli, #c4431c);
+}
+
+.subheading { margin: 0; font-style: italic; font-weight: 600; font-size: 1.05rem; }
+.text { margin: 0; font-size: 0.95rem; line-height: 1.5; }
+
+.actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 6px; }
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 3px solid var(--qms-ink, #22170f);
+  border-radius: 999px;
+  background: var(--qms-chilli, #c4431c);
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  box-shadow: 4px 4px 0 var(--qms-ink, #22170f);
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.cta:hover { background: var(--qms-chilli-dark, #9e3313); transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--qms-ink, #22170f); }
+
+.later {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--qms-ink, #22170f);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .card { grid-template-columns: 1fr; }
+  .media { border-right: 0; border-bottom: 3px solid var(--qms-ink, #22170f); padding: 20px 16px; }
+  .image { max-height: 220px; }
+  .body { padding: 20px 20px 22px; }
+  .badge { width: 84px; height: 84px; }
+  .badgePrice { font-size: 1.3rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog, .dialog::backdrop { animation: none; }
+  .cta { transition: none; }
+}

@@ -9,6 +9,7 @@ import SpiceFinder from '@/components/site/SpiceFinder'
 import HomeStoryFilm from '@/components/site/HomeStoryFilm'
 import SpiceToSupper, { type SupperPair } from '@/components/site/SpiceToSupper'
 import styles from '@/components/site/Storefront.module.css'
+import homeCombo from '@/components/site/HomeCombo.module.css'
 import DealOfTheDay from '@/components/site/DealOfTheDay'
 import HomeProcess from '@/components/site/HomeProcess'
 import HomeReviews from '@/components/site/HomeReviews'
@@ -92,12 +93,33 @@ export default async function HomePage() {
     </section>
     </>,
     bestsellers: <>
-    {combos.length > 0 && <section className={styles.comboSection} aria-labelledby="combo-title">
+    {combos.length > 0 && (() => {
+      const prices = combos.map(c => c.variants?.[0]?.price ?? 0).filter(v => v > 0)
+      const lowest = prices.length > 0 ? Math.min(...prices) : 0
+      return <section className={homeCombo.section} aria-labelledby="combo-title">
       <div className={styles.container}>
-        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Combo Mania</p><h2 id="combo-title">More masalas,<br /><em>one happy price.</em></h2></div><Link href="/shop?category=combo-mania" className={styles.textLink}>See all combos <ArrowUpRight size={18} /></Link></div>
-        <ProductGrid products={combos.slice(0, 4)} />
+        <div className={homeCombo.banner}>
+          <div className={homeCombo.copy}>
+            <p className={homeCombo.eyebrow}>NEW</p>
+            <h2 id="combo-title" className={homeCombo.title}>COMBO MANIA IS HERE!</h2>
+            <p className={homeCombo.sub}>Your Favourite Masalas. Together at Special Prices.</p>
+            <p className={homeCombo.text}>Explore our exciting chicken and fish masala combinations. Four favourites in one convenient combo!</p>
+            <div className={homeCombo.actions}>
+              <Link href="/combo-mania" className={homeCombo.cta}>EXPLORE COMBOS <ArrowRight size={18} aria-hidden="true" /></Link>
+              {lowest > 0 && <span className={homeCombo.sticker}>Starting at ₹{lowest}</span>}
+            </div>
+          </div>
+          <Link href="/combo-mania" className={homeCombo.visual} aria-label="Explore all Combo Mania packs">
+            <Image src="/images/combos/combo-mania-hero.png" alt="QMS chicken and fish masala combo packs" width={1600} height={900} sizes="(min-width: 900px) 560px, 92vw" className={homeCombo.image} />
+          </Link>
+        </div>
+        <div className={homeCombo.row}>
+          <ProductGrid products={combos.slice(0, 3)} />
+        </div>
+        {combos.length > 3 && <p className={homeCombo.more}><Link href="/combo-mania" className={styles.textLink}>See all {combos.length} combos <ArrowUpRight size={18} aria-hidden="true" /></Link></p>}
       </div>
-    </section>}
+    </section>
+    })()}
     {selection.length > 0 ? <section className={styles.selectionSection}>
       <div className={styles.container}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{bestsellers.length > 0 ? 'Bestsellers' : 'Meet your next kitchen staple'}</p><h2>{bestsellers.length > 0 ? <>Tried once,<br /><em>reordered forever.</em></> : <>Ready for <em>your table.</em></>}</h2></div><Link href="/shop" className={styles.textLink}>Shop the full collection <ArrowUpRight size={18} /></Link></div>

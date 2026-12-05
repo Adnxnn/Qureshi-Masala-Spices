@@ -16,7 +16,7 @@ const STATUS: Record<ReturnStatus, { label: string; className: string }> = {
   completed: { label: 'Completed', className: 'bg-green-500/15 text-green-300' },
 }
 
-const weight = (grams: number) => (grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`)
+const weight = (grams: number) => (grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`)
 
 export default function ReturnsPage() {
   const [rows, setRows] = useState<ReturnWithOrder[] | null>(null)

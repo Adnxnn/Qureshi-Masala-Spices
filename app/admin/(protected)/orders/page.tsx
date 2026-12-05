@@ -35,7 +35,7 @@ const STATUS_COLOR: Record<OrderStatus, string> = {
   cancelled: 'text-red-400',
 }
 
-const weight = (grams: number) => (grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`)
+const weight = (grams: number) => (grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`)
 
 function download(csv: string, name: string) {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))

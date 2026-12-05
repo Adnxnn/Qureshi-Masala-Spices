@@ -23,7 +23,7 @@ export type InventoryLine = {
 }
 
 export function packLabel(grams: number, label?: string) {
-  const weight = grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
+  const weight = grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`
   return label?.trim() ? `${label.trim()} (${weight})` : weight
 }
 

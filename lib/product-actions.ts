@@ -89,6 +89,15 @@ async function validateProduct(input: ProductInput, existingId?: string) {
   })
   if (variants.length === 0) errors.variants = 'Add at least one pack size.'
 
+  const tagsClean = (Array.isArray(input.tags) ? input.tags : []).map((tag) => String(tag).trim().toLowerCase())
+  const packsFact = attributes.find((item) => item.label.toLowerCase() === 'combo packs')?.value ?? ''
+  if (tagsClean.includes('combo') && packsFact) {
+    const wanted = Array.from(new Set(packsFact.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean)))
+    const { data: found } = await db().from('products').select('slug').in('slug', wanted)
+    const have = new Set((found ?? []).map((row: any) => row.slug))
+    if (wanted.some((item) => !have.has(item))) errors.combo_packs = 'One of the products inside this combo no longer exists.'
+  }
+
   const sharedStock = toInt(input.stock_qty ?? 0)
   if (stockMode === 'shared' && !(sharedStock >= 0 && sharedStock <= 1000000)) errors.stock_qty = 'Enter stock (0 or more).'
   const stockQty = stockMode === 'per_variant' ? variants.reduce((sum, variant) => sum + (variant.stock_qty ?? 0), 0) : Math.max(0, sharedStock || 0)
