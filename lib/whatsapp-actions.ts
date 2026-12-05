@@ -3,7 +3,8 @@
 import { requireAdminContext } from './admin-auth'
 import { logActivity } from './activity'
 import { runWhatsAppSetup, type SetupStep } from './whatsapp-setup'
-import { sendTestOrderAlert } from './whatsapp-server'
+import { sendTestOrderAlert, type TestAlertResult } from './whatsapp-server'
+import { getDeliveryStatus, type DeliveryStatus } from './whatsapp-delivery'
 
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.qmsfoods.in').replace(/\/$/, '')
 
@@ -20,7 +21,14 @@ export async function adminRunWhatsAppSetup(): Promise<{ steps: SetupStep[]; rea
   return result
 }
 
-export async function adminSendWhatsAppTest(): Promise<{ ok: boolean; error?: string }> {
+export async function adminSendWhatsAppTest(): Promise<TestAlertResult> {
   await requireAdminContext('store_settings')
   return sendTestOrderAlert()
+}
+
+// What Meta reported for a sent message (delivered, read or why it failed).
+export async function adminGetWhatsAppDelivery(messageId: string): Promise<DeliveryStatus | null> {
+  await requireAdminContext('store_settings')
+  if (!/^wamid\.[\w=+/-]+$/.test(messageId)) return null
+  return getDeliveryStatus(messageId)
 }

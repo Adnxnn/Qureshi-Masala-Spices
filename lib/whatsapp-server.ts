@@ -111,7 +111,9 @@ export function metaErrorMessage(raw: string) {
 
 // Sends a sample new-order alert to the admin number so the whole set-up
 // (token, number, template and buttons) can be checked from the Admin Panel.
-export async function sendTestOrderAlert(): Promise<{ ok: boolean; error?: string }> {
+export type TestAlertResult = { ok: boolean; error?: string; messageId?: string; to?: string; template?: string }
+
+export async function sendTestOrderAlert(): Promise<TestAlertResult> {
   const { accessToken, phoneNumberId, adminNumber, graphApiVersion } = whatsAppConfig()
   if (!accessToken || !phoneNumberId || !adminNumber) return { ok: false, error: 'One of WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ADMIN_NUMBER is missing in Vercel.' }
   const { name: templateName, language: templateLanguage } = await getAlertTemplate()
@@ -139,7 +141,8 @@ export async function sendTestOrderAlert(): Promise<{ ok: boolean; error?: strin
       signal: AbortSignal.timeout(8000),
     })
     if (!response.ok) return { ok: false, error: metaErrorMessage(await response.text()) }
-    return { ok: true }
+    const data = await response.json().catch(() => null)
+    return { ok: true, messageId: data?.messages?.[0]?.id, to: `••••${adminNumber.slice(-4)}`, template: templateName }
   } catch {
     return { ok: false, error: 'Could not reach WhatsApp. Please try again.' }
   }

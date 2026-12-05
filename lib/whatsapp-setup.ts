@@ -111,6 +111,10 @@ export async function runWhatsAppSetup(siteUrl: string): Promise<{ steps: SetupS
   // 3. The business phone number.
   const phone = await graph(phoneId, { token: token!, query: { fields: 'display_phone_number,verified_name,quality_rating' } })
   if (!add({ id: 'phone', label: 'Business phone number', ok: phone.ok, detail: phone.ok ? `${phone.data?.verified_name ?? ''} ${phone.data?.display_phone_number ?? ''}`.trim() : metaErrorMessage(phone.raw) })) return { steps, ready: false }
+  const businessDigits = String(phone.data?.display_phone_number ?? '').replace(/\D/g, '')
+  const ownerDigits = (process.env.WHATSAPP_ADMIN_NUMBER ?? '').replace(/\D/g, '')
+  const sameNumber = Boolean(businessDigits) && (businessDigits === ownerDigits || businessDigits.endsWith(ownerDigits.slice(-10)))
+  if (!add({ id: 'owner', label: 'Number that gets the alerts', ok: !sameNumber && ownerDigits.length >= 11, detail: sameNumber ? 'The alert number is the SAME as your business WhatsApp number. WhatsApp cannot send a message to itself. Set WHATSAPP_ADMIN_NUMBER in Vercel to your personal WhatsApp number (with 91 in front), then redeploy.' : ownerDigits.length < 11 ? 'The alert number must include the country code, for example 919876543210 (no + or spaces). Fix WHATSAPP_ADMIN_NUMBER in Vercel.' : `Alerts go to the number ending in ${ownerDigits.slice(-4)}.` })) return { steps, ready: false }
 
   if (!add({ id: 'waba', label: 'WhatsApp Business account', ok: Boolean(wabaId), detail: wabaId ? 'Found.' : 'Add WHATSAPP_BUSINESS_ACCOUNT_ID in Vercel (WhatsApp Manager → Account tools → Account ID).' })) return { steps, ready: false }
 

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { applyOrderButton, runTextCommand } from '@/lib/whatsapp-commands'
 import { sendWhatsAppText, whatsAppAdminNumber } from '@/lib/whatsapp-server'
+import { saveDeliveryStatuses } from '@/lib/whatsapp-delivery'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -88,6 +89,14 @@ export async function POST(request: NextRequest) {
 
   const adminNumber = whatsAppAdminNumber()
   const messages: any[] = payload?.entry?.flatMap((entry: any) => entry?.changes?.flatMap((change: any) => change?.value?.messages ?? []) ?? []) ?? []
+
+  // Delivery reports for messages sent to the owner (delivered / read / failed).
+  const statuses: any[] = payload?.entry?.flatMap((entry: any) => entry?.changes?.flatMap((change: any) => change?.value?.statuses ?? []) ?? []) ?? []
+  const ownerStatuses = statuses.filter((status) => adminNumber && digitsOnly(status?.recipient_id ?? '') === adminNumber)
+  if (ownerStatuses.length) {
+    await saveDeliveryStatuses(ownerStatuses).catch((error) => console.error('[WhatsApp webhook] could not save statuses:', error))
+    for (const status of ownerStatuses) if (status?.status === 'failed') console.error('[WhatsApp webhook] message to owner failed:', JSON.stringify(status?.errors ?? []))
+  }
 
   // Always answer 200 once the signature is valid, so Meta does not resend;
   // problems are reported back to the owner on WhatsApp and in the logs.

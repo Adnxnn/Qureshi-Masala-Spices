@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Loader2, MessageCircle, Wand2, XCircle } from 'lucide-react'
-import { adminRunWhatsAppSetup, adminSendWhatsAppTest } from '@/lib/whatsapp-actions'
+import { adminGetWhatsAppDelivery, adminRunWhatsAppSetup, adminSendWhatsAppTest } from '@/lib/whatsapp-actions'
+import type { DeliveryStatus } from '@/lib/whatsapp-delivery'
+import type { TestAlertResult } from '@/lib/whatsapp-server'
 import type { SetupStep } from '@/lib/whatsapp-setup'
 
 const COMMANDS: Array<[string, string]> = [
@@ -21,7 +23,8 @@ export default function WhatsAppPage() {
   const [result, setResult] = useState<{ steps: SetupStep[]; ready: boolean } | null>(null)
   const [error, setError] = useState('')
   const [testing, setTesting] = useState(false)
-  const [test, setTest] = useState<{ ok: boolean; error?: string } | null>(null)
+  const [test, setTest] = useState<TestAlertResult | null>(null)
+  const [delivery, setDelivery] = useState<DeliveryStatus | null | 'waiting' | 'none'>(null)
 
   async function setUp() {
     setRunning(true)
@@ -38,13 +41,30 @@ export default function WhatsAppPage() {
 
   async function sendTest() {
     setTesting(true)
+    setDelivery(null)
     try {
-      setTest(await adminSendWhatsAppTest())
+      const sent = await adminSendWhatsAppTest()
+      setTest(sent)
+      if (sent.ok && sent.messageId) void watchDelivery(sent.messageId)
     } catch (caught) {
       setTest({ ok: false, error: caught instanceof Error ? caught.message : 'Test failed.' })
     } finally {
       setTesting(false)
     }
+  }
+
+  // Meta reports delivery a few seconds after sending; check for ~45 seconds.
+  async function watchDelivery(messageId: string) {
+    setDelivery('waiting')
+    for (let attempt = 0; attempt < 15; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+      const status = await adminGetWhatsAppDelivery(messageId).catch(() => null)
+      if (status && (status.status === 'failed' || status.status === 'delivered' || status.status === 'read')) {
+        setDelivery(status)
+        return
+      }
+    }
+    setDelivery('none')
   }
 
   return (
@@ -89,8 +109,25 @@ export default function WhatsAppPage() {
         </button>
         {test && (
           <p role="status" className={`mt-4 rounded-xl p-4 text-[15px] leading-6 ${test.ok ? 'bg-[#e3f5e8] text-[#16703a]' : 'bg-[#fde8e6] text-[#b42318]'}`}>
-            {test.ok ? 'Sent! Check your WhatsApp and press Confirm. If no “Test worked!” reply comes within a minute, press “Set up WhatsApp for me” again.' : test.error}
+            {test.ok ? `Meta accepted the message for the number ending ${test.to?.slice(-4) ?? ''} (message “${test.template ?? ''}”). Now checking if it reached your phone…` : test.error}
           </p>
+        )}
+        {delivery === 'waiting' && <p className="mt-3 flex items-center gap-2 text-[15px] text-[#4a3d30]"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Waiting for WhatsApp to report delivery…</p>}
+        {delivery && typeof delivery === 'object' && (
+          delivery.status === 'failed'
+            ? <div role="alert" className="mt-3 rounded-xl bg-[#fde8e6] p-4 text-[15px] leading-6 text-[#b42318]"><p className="font-bold">❌ WhatsApp could not deliver it.</p><p className="mt-1">{delivery.error?.reason ?? 'Unknown reason.'}</p></div>
+            : <p role="status" className="mt-3 rounded-xl bg-[#e3f5e8] p-4 text-[15px] font-semibold leading-6 text-[#16703a]">✅ Delivered to your phone{delivery.status === 'read' ? ' and read' : ''}. Open WhatsApp and press Confirm on the test order.</p>
+        )}
+        {delivery === 'none' && (
+          <div role="status" className="mt-3 rounded-xl bg-[#fdf0d5] p-4 text-[15px] leading-6 text-[#93500a]">
+            <p className="font-bold">No delivery report came back from WhatsApp.</p>
+            <p className="mt-1">Usually this means one of these:</p>
+            <ul className="mt-1 list-disc pl-5">
+              <li>Your Meta app is in <strong>Development</strong> mode. Open developers.facebook.com → your app → switch <strong>App mode</strong> to <strong>Live</strong>.</li>
+              <li>No payment method on your WhatsApp account. Meta Business Suite → Billing &amp; payments → add a card.</li>
+              <li>The alert number is wrong or is the same as the business number. Press “Set up WhatsApp for me” to check.</li>
+            </ul>
+          </div>
         )}
       </section>
 
