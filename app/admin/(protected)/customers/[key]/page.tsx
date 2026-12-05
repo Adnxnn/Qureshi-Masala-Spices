@@ -17,22 +17,22 @@ export default async function CustomerPage({ params }: { params: { key: string }
 
   const stats = [
     ['Orders', String(customer.orders)],
-    ['Total spent', money(customer.spend)],
-    ['Average order', customer.orders ? money(customer.averageOrder) : '—'],
+    ['Total money spent', money(customer.spend)],
+    ['Average per order', customer.orders ? money(customer.averageOrder) : '—'],
     ['Last order', date(customer.lastOrderAt)],
   ]
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link href="/admin/customers" className="inline-flex items-center gap-1 text-xs text-white/55 hover:text-white"><ArrowLeft size={14} /> All customers</Link>
+      <Link href="/admin/customers" className="inline-flex min-h-11 items-center gap-1 text-sm text-white/55 hover:text-white"><ArrowLeft size={14} /> Back to all customers</Link>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="royal-title text-4xl sm:text-5xl">{customer.name || customer.email || 'Customer'}</h1>
+          <h1 className="royal-title">{customer.name || customer.email || 'Customer'}</h1>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-white/55">
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${SEGMENT_STYLE[customer.segment]}`}>{SEGMENT_LABELS[customer.segment]}</span>
-            {customer.inactive && <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-white/50">Inactive</span>}
-            {customer.blocked && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] text-red-300">Blocked</span>}
-            {customer.userId ? <span>Account since {date(customer.joinedAt)}</span> : <span>Ordered without an account</span>}
+            {customer.inactive && <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-white/50">Not bought for a long time</span>}
+            {customer.blocked && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] text-red-300">Not allowed to order</span>}
+            {customer.userId ? <span>Has an account since {date(customer.joinedAt)}</span> : <span>Ordered without making an account</span>}
           </p>
         </div>
       </div>
@@ -69,7 +69,7 @@ export default async function CustomerPage({ params }: { params: { key: string }
 
         <div className="space-y-6">
           <section className="space-y-2 rounded-[2px] border border-white/10 bg-dark p-4 text-sm">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-white/55">Contact</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-white/55">How to reach them</h2>
             {customer.email && <p><a href={`mailto:${customer.email}`} className="text-white/85 hover:text-gold">{customer.email}</a></p>}
             {customer.phone && <p><a href={`tel:${customer.phone}`} className="text-white/85 hover:text-gold">{customer.phone}</a></p>}
             {(customer.address || customer.city) && <p className="text-white/60">{[customer.address, customer.city, customer.pincode].filter(Boolean).join(', ')}</p>}
@@ -77,7 +77,7 @@ export default async function CustomerPage({ params }: { params: { key: string }
 
           {customer.topProducts.length > 0 && (
             <section className="rounded-[2px] border border-white/10 bg-dark p-4 text-sm">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-white/55">Buys most</h2>
+              <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-white/55">Buys these the most</h2>
               <ul className="space-y-1">{customer.topProducts.map((product) => <li key={product.name} className="flex justify-between gap-2"><span className="text-white/80">{product.name}</span><span className="text-white/50">{product.packs}</span></li>)}</ul>
             </section>
           )}
@@ -85,7 +85,7 @@ export default async function CustomerPage({ params }: { params: { key: string }
           {customer.userId ? (
             <CustomerNotesForm userId={customer.userId} isAdmin={customer.isAdmin} initial={{ tags: customer.tags, notes: customer.notes, blocked: customer.blocked }} />
           ) : (
-            <p className="text-xs text-white/40">Notes, tags and blocking need a customer account.</p>
+            <p className="text-xs text-white/40">Notes, labels and stopping orders only work for customers who have an account.</p>
           )}
         </div>
       </div>

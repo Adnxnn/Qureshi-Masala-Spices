@@ -17,11 +17,11 @@ type ImportPlan = Awaited<ReturnType<typeof adminPreviewProductImport>>
 const LOW_STOCK = 10
 
 function status(product: Product, now: number) {
-  if (product.archived_at) return { key: 'archived', label: 'Archived', className: 'bg-white/5 text-white/40' }
+  if (product.archived_at) return { key: 'archived', label: 'Hidden forever', className: 'bg-white/5 text-white/40' }
   if (!product.is_active) return { key: 'hidden', label: 'Hidden', className: 'bg-white/10 text-white/55' }
-  if (product.publish_at && new Date(product.publish_at).getTime() > now) return { key: 'scheduled', label: `Goes live ${new Date(product.publish_at).toLocaleDateString('en-IN')}`, className: 'bg-blue-500/15 text-blue-300' }
-  if (product.unpublish_at && new Date(product.unpublish_at).getTime() <= now) return { key: 'hidden', label: 'Ended', className: 'bg-white/10 text-white/55' }
-  return { key: 'visible', label: 'Live', className: 'bg-green-500/15 text-green-300' }
+  if (product.publish_at && new Date(product.publish_at).getTime() > now) return { key: 'scheduled', label: `Shows on ${new Date(product.publish_at).toLocaleDateString('en-IN')}`, className: 'bg-blue-500/15 text-blue-300' }
+  if (product.unpublish_at && new Date(product.unpublish_at).getTime() <= now) return { key: 'hidden', label: 'Time is over', className: 'bg-white/10 text-white/55' }
+  return { key: 'visible', label: 'Showing on website', className: 'bg-green-500/15 text-green-300' }
 }
 
 function lowestStock(product: Product) {
@@ -47,7 +47,7 @@ export default function AdminProductsPage() {
   }, [])
 
   useEffect(() => {
-    load().catch((error) => { toast.error(error instanceof Error ? error.message : 'Could not load products.'); setProducts([]) })
+    load().catch((error) => { toast.error(error instanceof Error ? error.message : 'Could not load your products. Please try again.'); setProducts([]) })
   }, [load])
 
   const visible = (products ?? []).filter((product) => {
@@ -63,14 +63,14 @@ export default function AdminProductsPage() {
   const categoryName = new Map(categories.map((category) => [category.id, category.name]))
 
   async function create() {
-    const name = window.prompt('Name of the new product')
+    const name = window.prompt('What is the new product called?')
     if (!name?.trim()) return
     setBusy('create')
     try {
       const { id } = await adminCreateProduct(name)
       router.push(`/admin/products/${id}`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not create the product.')
+      toast.error(error instanceof Error ? error.message : 'Could not add the product. Please try again.')
       setBusy(null)
     }
   }
@@ -79,10 +79,10 @@ export default function AdminProductsPage() {
     setBusy(`dup-${product.id}`)
     try {
       const { id } = await adminDuplicateProduct(product.id)
-      toast.success('Copy created (hidden).')
+      toast.success('Copy made. It is hidden until you show it.')
       router.push(`/admin/products/${id}`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not duplicate.')
+      toast.error(error instanceof Error ? error.message : 'Could not make a copy. Please try again.')
       setBusy(null)
     }
   }
@@ -98,7 +98,7 @@ export default function AdminProductsPage() {
       link.click()
       URL.revokeObjectURL(url)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Export failed.')
+      toast.error(error instanceof Error ? error.message : 'Could not download the list. Please try again.')
     } finally {
       setBusy(null)
     }
@@ -112,7 +112,7 @@ export default function AdminProductsPage() {
       setImportCsv(text)
       setPlan(await adminPreviewProductImport(text))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not read the file.')
+      toast.error(error instanceof Error ? error.message : 'Could not read that file.')
     } finally {
       setBusy(null)
       if (fileInput.current) fileInput.current.value = ''
@@ -124,81 +124,81 @@ export default function AdminProductsPage() {
     setBusy('apply')
     try {
       const result = await adminApplyProductImport(importCsv)
-      toast.success(`Import done: ${result.created} created, ${result.updated} updated.`)
+      toast.success(`Done! ${result.created} new, ${result.updated} changed.`)
       setPlan(null)
       setImportCsv(null)
       await load()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Import failed.')
+      toast.error(error instanceof Error ? error.message : 'Could not upload the list. Please try again.')
     } finally {
       setBusy(null)
     }
   }
 
-  const filters: Array<[Filter, string]> = [['all', 'All'], ['visible', 'Live'], ['hidden', 'Hidden'], ['scheduled', 'Scheduled'], ['low', `Low stock (<${LOW_STOCK})`], ['archived', 'Archived']]
+  const filters: Array<[Filter, string]> = [['all', 'All'], ['visible', 'Showing'], ['hidden', 'Hidden'], ['scheduled', 'Coming soon'], ['low', `Running low (under ${LOW_STOCK})`], ['archived', 'Hidden forever']]
 
   return (
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="royal-title text-5xl sm:text-6xl">Products</h1>
-          <p className="mt-2 text-sm text-white/50">{products ? `${products.filter((product) => !product.archived_at).length} products` : 'Loading…'} · <Link href="/admin/categories" className="text-gold hover:underline">Manage categories</Link></p>
+          <h1 className="royal-title">Products</h1>
+          <p className="mt-2 text-sm text-white/50">{products ? `${products.filter((product) => !product.archived_at).length} products` : 'Loading…'} · <Link href="/admin/categories" className="text-gold hover:underline">Edit categories</Link></p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void exportCsv()} disabled={busy !== null} className="inline-flex min-h-11 items-center gap-2 rounded-[2px] border border-white/15 px-4 text-xs font-semibold uppercase tracking-wider text-white/80 hover:border-gold/50 disabled:opacity-50">
-            {busy === 'export' ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Export CSV
+          <button type="button" onClick={() => void exportCsv()} disabled={busy !== null} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/80 hover:border-gold/50 disabled:opacity-50">
+            {busy === 'export' ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Download product list
           </button>
           <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => void pickImport(event.target.files?.[0])} />
-          <button type="button" onClick={() => fileInput.current?.click()} disabled={busy !== null} className="inline-flex min-h-11 items-center gap-2 rounded-[2px] border border-white/15 px-4 text-xs font-semibold uppercase tracking-wider text-white/80 hover:border-gold/50 disabled:opacity-50">
-            {busy === 'preview' ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Import CSV
+          <button type="button" onClick={() => fileInput.current?.click()} disabled={busy !== null} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/80 hover:border-gold/50 disabled:opacity-50">
+            {busy === 'preview' ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Upload product list
           </button>
-          <button type="button" onClick={() => void create()} disabled={busy !== null} className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-gold px-4 text-xs font-bold uppercase tracking-wider text-black hover:bg-white disabled:opacity-50">
-            {busy === 'create' ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add product
+          <button type="button" onClick={() => void create()} disabled={busy !== null} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-5 text-base font-semibold text-black hover:bg-white disabled:opacity-50">
+            {busy === 'create' ? <Loader2 size={14} className="animate-spin" /> : <Plus size={16} />} Add a new product
           </button>
         </div>
       </div>
 
       {plan && (
         <section className="mb-6 rounded-[2px] border border-gold/30 bg-gold/5 p-5" aria-labelledby="import-title">
-          <h2 id="import-title" className="text-lg font-semibold text-white">Import preview ({plan.rows} rows)</h2>
+          <h2 id="import-title" className="text-lg font-semibold text-white">Check before saving ({plan.rows} rows)</h2>
           {plan.errors.length > 0 ? (
             <div className="mt-3">
-              <p className="text-sm text-red-300">Nothing was changed. Fix these in the file and import again:</p>
+              <p className="text-sm text-red-300">Nothing was changed. Please fix these in your file and upload it again:</p>
               <ul className="mt-2 max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-xs text-red-200/90">{plan.errors.slice(0, 50).map((error, index) => <li key={index}>{error}</li>)}</ul>
             </div>
           ) : (
             <div className="mt-3 space-y-2 text-sm text-white/80">
-              <p>{plan.creates.length} new (they start hidden until you add an image) · {plan.updates.length} updated · {plan.rows - 0} rows read</p>
-              {plan.creates.length > 0 && <p className="text-xs text-white/55">New: {plan.creates.map((item) => item.name).join(', ')}</p>}
+              <p>{plan.creates.length} new products (hidden until you add a picture) · {plan.updates.length} changed · {plan.rows - 0} rows read</p>
+              {plan.creates.length > 0 && <p className="text-xs text-white/55">New products: {plan.creates.map((item) => item.name).join(', ')}</p>}
               {plan.updates.length > 0 && <ul className="max-h-48 space-y-1 overflow-y-auto text-xs text-white/55">{plan.updates.map((item) => <li key={item.slug}><span className="text-white/80">{item.name}</span>: {item.changes.join(', ')}</li>)}</ul>}
-              {plan.creates.length + plan.updates.length === 0 && <p className="text-xs text-white/55">No changes found in this file.</p>}
+              {plan.creates.length + plan.updates.length === 0 && <p className="text-xs text-white/55">Nothing is different in this file.</p>}
             </div>
           )}
           <div className="mt-4 flex gap-2">
             {plan.errors.length === 0 && plan.creates.length + plan.updates.length > 0 && (
-              <button type="button" onClick={() => void applyImport()} disabled={busy !== null} className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-gold px-4 text-xs font-bold uppercase tracking-wider text-black hover:bg-white disabled:opacity-50">
-                {busy === 'apply' && <Loader2 size={14} className="animate-spin" />} Apply changes
+              <button type="button" onClick={() => void applyImport()} disabled={busy !== null} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-5 text-base font-semibold text-black hover:bg-white disabled:opacity-50">
+                {busy === 'apply' && <Loader2 size={14} className="animate-spin" />} Save these changes
               </button>
             )}
-            <button type="button" onClick={() => { setPlan(null); setImportCsv(null) }} className="min-h-11 rounded-[2px] border border-white/15 px-4 text-xs font-semibold uppercase tracking-wider text-white/70">Cancel</button>
+            <button type="button" onClick={() => { setPlan(null); setImportCsv(null) }} className="min-h-11 rounded-xl border border-white/15 px-5 text-sm font-semibold text-white/70">Cancel</button>
           </div>
         </section>
       )}
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label htmlFor="product-search" className="sr-only">Search products</label>
-        <input id="product-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, tag or SKU" className="min-h-11 w-full rounded-[2px] border border-white/10 bg-black px-3 text-sm text-white placeholder:text-white/30 focus:border-gold focus:outline-none sm:max-w-xs" />
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter products">
+        <input id="product-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Type a product name to find it" className="min-h-11 w-full rounded-[2px] border border-white/10 bg-black px-3 text-sm text-white placeholder:text-white/30 focus:border-gold focus:outline-none sm:max-w-xs" />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show these products">
           {filters.map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`min-h-9 rounded-full border px-3 text-xs ${filter === value ? 'border-gold bg-gold/15 text-gold' : 'border-white/10 text-white/60 hover:text-white'}`}>{label}</button>
+            <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`min-h-11 rounded-full border px-4 text-sm ${filter === value ? 'border-gold bg-gold/15 text-gold' : 'border-white/10 text-white/60 hover:text-white'}`}>{label}</button>
           ))}
         </div>
       </div>
 
       {!products ? (
-        <p className="py-16 text-center text-sm text-white/40"><Loader2 size={16} className="mr-2 inline animate-spin" />Loading products…</p>
+        <p className="py-16 text-center text-sm text-white/40"><Loader2 size={16} className="mr-2 inline animate-spin" />Loading your products…</p>
       ) : visible.length === 0 ? (
-        <p className="rounded-[2px] border border-dashed border-white/10 py-16 text-center text-sm text-white/40">No products match.</p>
+        <p className="rounded-[2px] border border-dashed border-white/10 py-16 text-center text-sm text-white/40">No products found. Try a different word or filter.</p>
       ) : (
         <ul className="space-y-2">
           {visible.map((product) => {
@@ -215,23 +215,23 @@ export default function AdminProductsPage() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="truncate text-sm font-medium text-white">{product.name}</span>
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${state.className}`}>{state.label}</span>
-                      {product.is_bestseller && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold">Bestseller</span>}
+                      {product.is_bestseller && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold">Best seller</span>}
                       {product.badge && <span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-white/55">{product.badge}</span>}
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-white/45">
-                      {prices.length ? `₹${Math.min(...prices)}${prices.length > 1 ? `–₹${Math.max(...prices)}` : ''}` : 'No packs'} · {(product.category_ids ?? []).map((id) => categoryName.get(id)).filter(Boolean).join(', ') || 'No category'}
+                      {prices.length ? `₹${Math.min(...prices)}${prices.length > 1 ? `–₹${Math.max(...prices)}` : ''}` : 'No sizes yet'} · {(product.category_ids ?? []).map((id) => categoryName.get(id)).filter(Boolean).join(', ') || 'No category yet'}
                     </span>
                     <span className={`mt-0.5 block text-xs ${low ? 'text-red-300' : 'text-white/45'}`}>
                       {isPerVariant(product)
                         ? product.variants.map((variant) => `${variantLabel(variant)}: ${variant.stock_qty ?? 0}`).join(' · ')
-                        : `${product.stock_qty} in stock (shared by all sizes)`}
+                        : `${product.stock_qty} in stock (all sizes together)`}
                     </span>
                   </span>
                 </Link>
                 <div className="flex shrink-0 gap-2">
-                  <Link href={`/admin/products/${product.id}`} className="min-h-10 rounded-[2px] border border-white/15 px-3 py-2.5 text-xs font-semibold text-white/80 hover:border-gold/50">Edit</Link>
-                  <button type="button" aria-label={`Duplicate ${product.name}`} disabled={busy !== null} onClick={() => void duplicate(product)} className="flex min-h-10 items-center gap-1.5 rounded-[2px] border border-white/15 px-3 text-xs text-white/70 hover:border-gold/50 disabled:opacity-50">
-                    {busy === `dup-${product.id}` ? <Loader2 size={13} className="animate-spin" /> : <Copy size={13} />} Duplicate
+                  <Link href={`/admin/products/${product.id}`} className="flex min-h-11 items-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/80 hover:border-gold/50">Edit</Link>
+                  <button type="button" aria-label={`Make a copy of ${product.name}`} disabled={busy !== null} onClick={() => void duplicate(product)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 px-4 text-sm text-white/70 hover:border-gold/50 disabled:opacity-50">
+                    {busy === `dup-${product.id}` ? <Loader2 size={13} className="animate-spin" /> : <Copy size={13} />} Make a copy
                   </button>
                 </div>
               </li>

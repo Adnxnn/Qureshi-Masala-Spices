@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Toaster } from 'react-hot-toast'
 import './globals.css'
+import './admin-theme.css'
 import ClientLayout from './client-layout'
 import { getSiteConfigs } from '@/lib/site-config-server'
 import { BRAND_DESCRIPTION, BRAND_NAME, BRAND_TAGLINE, SITE_URL } from '@/lib/brand'

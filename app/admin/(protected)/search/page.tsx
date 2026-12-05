@@ -22,16 +22,16 @@ export default async function AdminSearchPage({ searchParams }: { searchParams: 
   return (
     <div className="max-w-3xl space-y-5">
       <div>
-        <h1 className="royal-title text-5xl sm:text-6xl">Search</h1>
+        <h1 className="royal-title">Search</h1>
         <form action="/admin/search" className="mt-4" role="search">
-          <label htmlFor="search-page-q" className="sr-only">Search</label>
-          <input id="search-page-q" name="q" type="search" defaultValue={q} autoFocus placeholder="Order number, customer name, phone, email or product" className="min-h-12 w-full rounded-[2px] border border-white/10 bg-black px-4 text-base text-white placeholder:text-white/30 focus:border-gold focus:outline-none" />
+          <label htmlFor="search-page-q" className="sr-only">Search the admin panel</label>
+          <input id="search-page-q" name="q" type="search" defaultValue={q} autoFocus placeholder="Type an order number, name, phone, email or product" className="min-h-12 w-full rounded-xl border border-white/10 bg-black px-4 text-base text-white placeholder:text-white/30 focus:border-gold focus:outline-none" />
         </form>
-        {q.length >= 2 && <p className="mt-3 text-sm text-white/45">{total} result{total === 1 ? '' : 's'} for “{q}”</p>}
-        {q.length > 0 && q.length < 2 && <p className="mt-3 text-sm text-white/45">Type at least 2 characters.</p>}
+        {q.length >= 2 && <p className="mt-3 text-sm text-white/45">Found {total} for “{q}”</p>}
+        {q.length > 0 && q.length < 2 && <p className="mt-3 text-sm text-white/45">Please type at least 2 letters or numbers.</p>}
       </div>
 
-      <Group title="Admin pages" empty={!results.pages.length}>
+      <Group title="Pages in this admin panel" empty={!results.pages.length}>
         {results.pages.map((page) => <li key={page.href}><Link href={page.href} className="block px-4 py-3 text-sm text-white/85 hover:bg-white/5">{page.label}</Link></li>)}
       </Group>
 
@@ -60,7 +60,7 @@ export default async function AdminSearchPage({ searchParams }: { searchParams: 
         {results.products.map((product) => (
           <li key={product.id}>
             <Link href="/admin/products" className="flex justify-between px-4 py-3 text-sm hover:bg-white/5">
-              <span className="text-white/85">{product.name}{!product.is_active && <span className="text-white/40"> · hidden</span>}</span>
+              <span className="text-white/85">{product.name}{!product.is_active && <span className="text-white/40"> · hidden from shop</span>}</span>
               <span className="text-xs text-white/50">{product.stock_qty} in stock</span>
             </Link>
           </li>

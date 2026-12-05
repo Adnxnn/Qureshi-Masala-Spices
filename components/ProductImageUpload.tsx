@@ -22,7 +22,7 @@ export default function ProductImageUpload({
 
   const handleFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file')
+      alert('Please pick a picture file (like a photo).')
       return
     }
 
@@ -48,12 +48,12 @@ export default function ProductImageUpload({
         await updateProductImage(productId, result.imageUrl)
         window.location.reload()
       } else {
-        alert('Failed to upload image')
+        alert('The picture could not be uploaded. Please try again.')
         setImageUrl(currentImageUrl)
       }
     } catch (error) {
       console.error('Upload error:', error)
-      alert('Failed to upload image')
+      alert('The picture could not be uploaded. Please try again.')
       setImageUrl(currentImageUrl)
     } finally {
       setIsUploading(false)
@@ -99,20 +99,20 @@ export default function ProductImageUpload({
         {isUploading ? (
           <div className="flex flex-col items-center gap-2">
             <div className="w-8 h-8 border-2 border-gold/30 border-t-gold rounded-full animate-spin" />
-            <p className="text-white/60 text-xs">Uploading...</p>
+            <p className="text-white/60 text-sm">Uploading your picture…</p>
           </div>
         ) : imageUrl ? (
           <div className="flex flex-col items-center gap-3">
-            <div className="w-24 h-24 rounded overflow-hidden bg-gray-800">
+            <div className="w-24 h-24 rounded overflow-hidden bg-[#f5f1ea]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={imageUrl} alt="Product" className="w-full h-full object-cover" />
             </div>
-            <p className="text-white/60 text-xs">Drag & drop a new image or click to replace</p>
+            <p className="text-white/60 text-sm">Click here to pick a different picture, or drag one here</p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
             <UploadCloud size={32} className="text-white/40" />
-            <p className="text-white/60 text-xs">Drag & drop an image here or click to select</p>
+            <p className="text-white/60 text-sm">Click here to pick a picture, or drag one here</p>
           </div>
         )}
       </div>

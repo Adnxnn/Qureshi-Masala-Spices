@@ -26,7 +26,7 @@ async function uploadImage(file: File) {
   const result = await response.json().catch(() => null)
 
   if (!response.ok || !result?.imageUrl) {
-    throw new Error(result?.error || 'The image could not be uploaded.')
+    throw new Error(result?.error || 'The picture could not be uploaded. Please try again.')
   }
 
   return result.imageUrl as string
@@ -54,7 +54,7 @@ export default function RecipeImageUploader({
     )
 
     if (invalidType) {
-      setError('Choose a JPG, PNG, WebP, or GIF image.')
+      setError('Please pick a JPG, PNG, WebP or GIF picture.')
       return
     }
 
@@ -63,7 +63,7 @@ export default function RecipeImageUploader({
     )
 
     if (oversizedFile) {
-      setError(`${oversizedFile.name} is larger than 5 MB.`)
+      setError(`${oversizedFile.name} is too big. Please pick a picture under 5 MB.`)
       return
     }
 
@@ -71,7 +71,7 @@ export default function RecipeImageUploader({
       maxFiles === 1 ? 1 : Math.max(maxFiles - value.length, 0)
 
     if (availableSlots === 0) {
-      setError(`You can upload up to ${maxFiles} images.`)
+      setError(`You can add up to ${maxFiles} pictures.`)
       return
     }
 
@@ -79,9 +79,9 @@ export default function RecipeImageUploader({
 
     if (filesToUpload.length < selectedFiles.length) {
       setError(
-        `Only ${availableSlots} more image${
+        `You can add only ${availableSlots} more picture${
           availableSlots === 1 ? '' : 's'
-        } can be added.`
+        }.`
       )
     }
 
@@ -101,7 +101,7 @@ export default function RecipeImageUploader({
       setError(
         uploadError instanceof Error
           ? uploadError.message
-          : 'The image could not be uploaded.'
+          : 'The picture could not be uploaded. Please try again.'
       )
     } finally {
       setIsUploading(false)
@@ -120,11 +120,11 @@ export default function RecipeImageUploader({
   return (
     <div className="space-y-2">
       <div>
-        <label className="block text-[10px] tracking-[0.2em] uppercase text-white/50">
+        <label className="block text-sm font-medium text-white/80">
           {label}
         </label>
 
-        <p className="mt-1 text-[11px] leading-4 text-white/35">
+        <p className="mt-1 text-xs leading-4 text-white/55">
           {description}
         </p>
       </div>
@@ -153,20 +153,20 @@ export default function RecipeImageUploader({
                 className="h-full w-full object-cover"
               />
 
-              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/90 to-transparent p-3 pt-10">
-                <span className="truncate text-[10px] text-white/70">
+              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-white/95 to-transparent p-3 pt-10">
+                <span className="truncate text-xs text-white/70">
                   {maxFiles === 1
-                    ? 'Current image'
-                    : `Image ${index + 1}`}
+                    ? 'Current picture'
+                    : `Picture ${index + 1}`}
                 </span>
 
                 <button
                   type="button"
                   onClick={() => removeImage(url)}
-                  aria-label={`Remove ${label.toLowerCase()} image ${
+                  aria-label={`Remove ${label.toLowerCase()} picture ${
                     index + 1
                   }`}
-                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded bg-red-500/15 text-red-300 transition-colors hover:bg-red-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded bg-red-500/15 text-red-300 transition-colors hover:bg-red-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
                   <Trash2 size={15} aria-hidden="true" />
                 </button>
@@ -185,7 +185,7 @@ export default function RecipeImageUploader({
           uploadFiles(Array.from(event.target.files || []))
         }
         className="sr-only"
-        aria-label={`Choose ${label.toLowerCase()} images`}
+        aria-label={`Pick ${label.toLowerCase()} pictures`}
       />
 
       <button
@@ -231,22 +231,22 @@ export default function RecipeImageUploader({
         </span>
 
         <span>
-          <span className="block text-xs font-semibold text-white">
+          <span className="block text-sm font-semibold text-white">
             {isUploading
-              ? 'Uploading image…'
+              ? 'Uploading your picture…'
               : value.length > 0 && maxFiles === 1
-                ? 'Replace image'
-                : 'Choose images or drag them here'}
+                ? 'Click to pick a different picture'
+                : 'Click to pick pictures, or drag them here'}
           </span>
 
-          <span className="mt-1 block text-[11px] text-white/35">
-            JPG, PNG, WebP or GIF · maximum 5 MB each
+          <span className="mt-1 block text-xs text-white/55">
+            JPG, PNG, WebP or GIF. Each one under 5 MB.
           </span>
         </span>
       </button>
 
       {error && (
-        <p role="alert" className="text-[11px] leading-4 text-red-300">
+        <p role="alert" className="text-sm leading-5 text-red-300">
           {error}
         </p>
       )}

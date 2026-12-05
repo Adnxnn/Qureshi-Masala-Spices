@@ -71,16 +71,38 @@ export default async function AdminDashboard() {
     },
   ]
 
+  // Big buttons for the jobs people do most, in plain words.
+  const quickTasks = [
+    { label: 'See new orders', hint: pending ? `${pending} waiting for you` : 'Check and update orders', href: '/admin/orders', emoji: '📦', tint: '#fde9dc', permission: 'orders' as const },
+    { label: 'Add a new product', hint: 'A new spice with photo and price', href: '/admin/products', emoji: '➕', tint: '#e3f5e8', permission: 'products' as const },
+    { label: 'Change a price or photo', hint: 'Edit any product', href: '/admin/products', emoji: '✏️', tint: '#fdf0d5', permission: 'products' as const },
+    { label: 'Update stock', hint: lowStock ? `${lowStock} running low` : 'How many packs are left', href: lowStock ? '/admin/inventory?filter=low' : '/admin/inventory', emoji: '📊', tint: '#e3ecfd', permission: 'products' as const },
+    { label: 'Make a coupon or offer', hint: 'For example 10% off', href: '/admin/promotions', emoji: '🏷️', tint: '#efe6fb', permission: 'promos' as const },
+    { label: 'Change homepage banner', hint: 'Pictures and words on the homepage', href: '/admin/storefront', emoji: '🖼️', tint: '#ddf3f7', permission: 'site_config' as const },
+    { label: 'Pause or open the shop', hint: 'Shop controls', href: '/admin/settings', emoji: '⏯️', tint: '#fde8e6', permission: 'store_settings' as const },
+    { label: 'Change phone or email', hint: 'Contact details on the website', href: '/admin/site-settings', emoji: '☎️', tint: '#f5f1ea', permission: 'site_config' as const },
+  ].filter((task) => can(actor.role, task.permission))
+
   return (
     <div>
-      <div className="mb-6 sm:mb-8">
-        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold md:hidden">
-          Overview
-        </p>
-        <h1 className="royal-title text-5xl sm:text-6xl">
-          Dashboard
-        </h1>
+      <div className="mb-6">
+        <h1 className="royal-title">Hello! What would you like to do?</h1>
+        <p className="mt-2 text-[15px] text-white/60">Pick a task below. Each one takes you to the right page.</p>
       </div>
+
+      {quickTasks.length > 0 && (
+        <section aria-label="Quick tasks" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {quickTasks.map((task) => (
+            <Link key={task.label} href={task.href} className="group flex min-h-[88px] items-center gap-4 rounded-2xl border border-[#e4dccf] bg-white p-4 shadow-[0_1px_2px_#1f1a140d] transition hover:-translate-y-0.5 hover:border-[#c4431c] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4431c]">
+              <span className="grid h-12 w-12 flex-none place-items-center rounded-xl text-2xl" style={{ background: task.tint }} aria-hidden="true">{task.emoji}</span>
+              <span className="min-w-0">
+                <span className="block text-base font-bold leading-5 text-[#1f1a14]">{task.label}</span>
+                <span className="mt-1 block text-sm leading-5 text-[#6b5c4d]">{task.hint}</span>
+              </span>
+            </Link>
+          ))}
+        </section>
+      )}
 
       {(approvals.length > 0 || pageApprovals.length > 0) && (
         <section className="mb-6 rounded-[2px] border border-gold/30 bg-gold/10 p-4">

@@ -15,12 +15,12 @@ const ICONS: Record<string, LucideIcon> = { confirmed: CheckCircle2, packed: Pac
 
 const PAYMENT_BADGE: Record<PaymentStatus, { label: string; className: string } | null> = {
   not_required: null,
-  awaiting: { label: 'Awaiting payment', className: 'border-amber-400/30 text-amber-300' },
+  awaiting: { label: 'Waiting for payment', className: 'border-amber-400/30 text-amber-300' },
   paid: { label: 'Paid', className: 'border-green-400/30 text-green-300' },
-  failed: { label: 'Payment failed', className: 'border-red-400/30 text-red-300' },
-  expired: { label: 'Payment expired', className: 'border-white/15 text-white/45' },
-  refund_pending: { label: 'Refund processing', className: 'border-blue-400/30 text-blue-300' },
-  refunded: { label: 'Refunded', className: 'border-blue-400/30 text-blue-300' },
+  failed: { label: 'Payment did not work', className: 'border-red-400/30 text-red-300' },
+  expired: { label: 'Payment time ran out', className: 'border-white/15 text-white/45' },
+  refund_pending: { label: 'Money coming back', className: 'border-blue-400/30 text-blue-300' },
+  refunded: { label: 'Money returned', className: 'border-blue-400/30 text-blue-300' },
 }
 
 const STATUS_COLOR: Record<OrderStatus, string> = {
@@ -75,26 +75,26 @@ function EditPanel({ order, onSaved, onClose }: { order: OrderWithItems; onSaved
     setBusy('details')
     try {
       const result = await adminUpdateOrderDetails(order.id, form)
-      if ('errors' in result) { setErrors(result.errors); toast.error('Please fix the highlighted fields.'); return }
-      toast.success('Order updated.')
+      if ('errors' in result) { setErrors(result.errors); toast.error('Please fix the boxes marked in red.'); return }
+      toast.success('Saved. The order is updated.')
       await onSaved()
       onClose()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not save.')
+      toast.error(error instanceof Error ? error.message : 'Could not save. Please try again.')
     } finally {
       setBusy(null)
     }
   }
 
   async function changeQuantity(itemId: string, quantity: number) {
-    if (quantity === 0 && !window.confirm('Remove this item from the order? Its stock goes back on sale.')) return
+    if (quantity === 0 && !window.confirm('Take this item out of the order? It goes back into your stock.')) return
     setBusy(itemId)
     try {
       const result = await adminUpdateOrderItem(itemId, quantity)
-      toast.success(`Updated. New total ₹${result.total_amount.toLocaleString('en-IN')}.`)
+      toast.success(`Done. The new total is ₹${result.total_amount.toLocaleString('en-IN')}.`)
       await onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not change the item.')
+      toast.error(error instanceof Error ? error.message : 'Could not change this item. Please try again.')
     } finally {
       setBusy(null)
     }
@@ -106,24 +106,24 @@ function EditPanel({ order, onSaved, onClose }: { order: OrderWithItems; onSaved
         {field('customer_name', 'Name')}
         {field('customer_phone', 'Phone')}
         {field('customer_email', 'Email')}
-        {field('customer_pincode', 'Pincode')}
+        {field('customer_pincode', 'Pincode (area code)')}
         {field('customer_address', 'Address', true, true)}
         {field('customer_city', 'City')}
-        {field('notes', 'Customer notes (on the order)', true, true)}
-        {field('admin_notes', 'Private admin notes (customers never see these)', true, true)}
+        {field('notes', 'Note from the customer', true, true)}
+        {field('admin_notes', 'Private note (only your team sees it)', true, true)}
       </div>
       <div>
-        <p className="mb-2 text-xs text-white/60">Items {itemsEditable ? '' : '(can only be changed on unpaid orders that are not packed yet)'}</p>
+        <p className="mb-2 text-xs text-white/60">Items in this order {itemsEditable ? '' : '(you can only change items before the order is packed and paid)'}</p>
         <ul className="space-y-1.5">
           {(order.order_items ?? []).map((item) => (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-white/80">
               <span>{item.product_name} ({weight(item.variant_weight_grams)}) · ₹{Number(item.unit_price)}</span>
               {itemsEditable ? (
                 <span className="flex items-center gap-1">
-                  <button type="button" aria-label="One less" disabled={busy !== null} onClick={() => void changeQuantity(item.id, item.quantity - 1)} className="h-9 w-9 rounded-[2px] border border-white/15 disabled:opacity-40">−</button>
+                  <button type="button" aria-label="One less" disabled={busy !== null} onClick={() => void changeQuantity(item.id, item.quantity - 1)} className="h-11 w-11 rounded-xl border border-white/15 disabled:opacity-40">−</button>
                   <span className="w-8 text-center">{busy === item.id ? <Loader2 size={14} className="mx-auto animate-spin" /> : item.quantity}</span>
-                  <button type="button" aria-label="One more" disabled={busy !== null} onClick={() => void changeQuantity(item.id, item.quantity + 1)} className="h-9 w-9 rounded-[2px] border border-white/15 disabled:opacity-40">+</button>
-                  <button type="button" disabled={busy !== null} onClick={() => void changeQuantity(item.id, 0)} className="ml-1 min-h-9 rounded-[2px] border border-red-400/30 px-2 text-xs text-red-300 disabled:opacity-40">Remove</button>
+                  <button type="button" aria-label="One more" disabled={busy !== null} onClick={() => void changeQuantity(item.id, item.quantity + 1)} className="h-11 w-11 rounded-xl border border-white/15 disabled:opacity-40">+</button>
+                  <button type="button" disabled={busy !== null} onClick={() => void changeQuantity(item.id, 0)} className="ml-1 min-h-11 rounded-xl border border-red-400/30 px-3 text-xs text-red-300 disabled:opacity-40">Remove item</button>
                 </span>
               ) : <span>× {item.quantity}</span>}
             </li>
@@ -131,8 +131,8 @@ function EditPanel({ order, onSaved, onClose }: { order: OrderWithItems; onSaved
         </ul>
       </div>
       <div className="flex gap-2">
-        <button type="button" disabled={busy !== null} onClick={() => void save()} className="inline-flex min-h-10 items-center gap-2 rounded-[2px] bg-gold px-4 text-xs font-bold uppercase tracking-wider text-black hover:bg-white disabled:opacity-50">{busy === 'details' && <Loader2 size={14} className="animate-spin" />} Save details</button>
-        <button type="button" onClick={onClose} className="min-h-10 rounded-[2px] border border-white/15 px-4 text-xs font-semibold uppercase tracking-wider text-white/70">Close</button>
+        <button type="button" disabled={busy !== null} onClick={() => void save()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-5 text-sm font-semibold text-black hover:bg-white disabled:opacity-50">{busy === 'details' && <Loader2 size={14} className="animate-spin" />} Save changes</button>
+        <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-white/15 px-5 text-sm font-semibold text-white/70">Close without saving</button>
       </div>
     </div>
   )
@@ -142,7 +142,7 @@ export default function AdminOrdersPage() {
   const { order_flow: flowConfig } = useSiteConfig()
   const FLOW = flowConfig.steps.filter((step) => step.enabled && step.id !== 'cancelled').map((step) => ({ status: step.id as OrderStatus, label: step.label, icon: ICONS[step.id] ?? CheckCircle2 }))
   const cancelStage = flowConfig.steps.find((step) => step.id === 'cancelled')
-  const labelFor = (status: OrderStatus) => flowConfig.steps.find((step) => step.id === status)?.label ?? ({ awaiting_payment: 'Awaiting payment', pending: 'Pending', dispatched: 'Dispatched' } as Record<string, string>)[status] ?? status
+  const labelFor = (status: OrderStatus) => flowConfig.steps.find((step) => step.id === status)?.label ?? ({ awaiting_payment: 'Waiting for payment', pending: 'Pending', dispatched: 'Dispatched' } as Record<string, string>)[status] ?? status
   const flowIndex = (status: OrderStatus) => FLOW.findIndex((step) => step.status === (status === 'dispatched' ? 'shipped' : status))
   const emailsOn = (status: OrderStatus) => flowConfig.steps.find((step) => step.id === status)?.send_email !== false
 
@@ -172,7 +172,7 @@ export default function AdminOrdersPage() {
       setError('')
       setOrders(await adminGetOrders(query, showUnpaid))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load orders.')
+      setError(err instanceof Error ? err.message : 'Could not load the orders. Please refresh the page.')
     } finally {
       setLoading(false)
     }
@@ -192,14 +192,14 @@ export default function AdminOrdersPage() {
 
   const handleRefund = async (order: OrderWithItems) => {
     const amount = Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')
-    if (!window.confirm(`Refund ₹${amount} to ${order.customer_name} through Cashfree?\n\nThis cannot be undone.`)) return
+    if (!window.confirm(`Send ₹${amount} back to ${order.customer_name} through Cashfree?\n\nThis cannot be undone.`)) return
     try {
       setPaymentBusy(order.id)
       const result = await adminRefundOrder(order.id)
-      toast.success(`Refund ${String(result.refundStatus).toLowerCase()}.`)
+      toast.success(`Refund status: ${String(result.refundStatus).toLowerCase()}.`)
       await fetchOrders()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Refund failed.')
+      toast.error(err instanceof Error ? err.message : 'The refund did not work. Please try again.')
     } finally {
       setPaymentBusy(null)
     }
@@ -209,10 +209,10 @@ export default function AdminOrdersPage() {
     try {
       setPaymentBusy(order.id)
       const result = await adminSyncPayment(order.id)
-      toast.success(`Payment status: ${result?.paymentStatus ?? 'unknown'}`)
+      toast.success(`Payment check result: ${result?.paymentStatus ?? 'unknown'}`)
       await fetchOrders()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not check payment.')
+      toast.error(err instanceof Error ? err.message : 'Could not check the payment. Please try again.')
     } finally {
       setPaymentBusy(null)
     }
@@ -222,7 +222,7 @@ export default function AdminOrdersPage() {
     const label = labelFor(newStatus)
     let reason: string | undefined
     if (newStatus === 'cancelled') {
-      const answer = window.prompt(`Cancel order ${formatOrderNumber(order)}?\n\nStock and any offer uses go back automatically.${emailsOn('cancelled') ? `\nThe customer gets an email at ${order.customer_email}.` : ''}\n\nReason (optional):`, '')
+      const answer = window.prompt(`Cancel order ${formatOrderNumber(order)}?\n\nThe items go back into your stock.${emailsOn('cancelled') ? `\nThe customer gets an email at ${order.customer_email}.` : ''}\n\nReason (optional):`, '')
       if (answer === null) return
       reason = answer
     } else if (!window.confirm(`Mark order ${formatOrderNumber(order)} as "${label}"?${emailsOn(newStatus) ? `\n\nAn email will be sent to ${order.customer_email}.` : ''}`)) {
@@ -238,7 +238,7 @@ export default function AdminOrdersPage() {
       else if (result.emailAttempted) toast.error(`Marked as ${label}, but the email could not be sent.`)
       else toast.success(`Marked as ${label}.`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update the order.')
+      setError(err instanceof Error ? err.message : 'Could not update the order. Please try again.')
     } finally {
       setUpdating(null)
     }
@@ -248,7 +248,7 @@ export default function AdminOrdersPage() {
     if (!bulkStatus || selected.size === 0) return
     let reason: string | undefined
     if (bulkStatus === 'cancelled') {
-      const answer = window.prompt(`Cancel ${selected.size} orders? Stock and offer uses go back automatically.\n\nReason (optional):`, '')
+      const answer = window.prompt(`Cancel ${selected.size} orders? The items go back into your stock.\n\nReason (optional):`, '')
       if (answer === null) return
       reason = answer
     } else if (!window.confirm(`Mark ${selected.size} orders as "${labelFor(bulkStatus)}"?${emailsOn(bulkStatus) ? ' Each customer gets an email.' : ''}`)) return
@@ -257,12 +257,12 @@ export default function AdminOrdersPage() {
     try {
       const results = await adminBulkUpdateStatus(Array.from(selected), bulkStatus, reason)
       const failed = results.filter((result) => !result.ok)
-      if (failed.length) toast.error(`${results.length - failed.length} updated, ${failed.length} skipped: ${failed[0].error}`)
-      else toast.success(`${results.length} orders updated.`)
+      if (failed.length) toast.error(`${results.length - failed.length} changed, ${failed.length} skipped: ${failed[0].error}`)
+      else toast.success(`${results.length} orders changed.`)
       setSelected(new Set())
       await fetchOrders()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Bulk update failed.')
+      toast.error(err instanceof Error ? err.message : 'Could not change these orders. Please try again.')
     } finally {
       setBulkBusy(false)
     }
@@ -278,7 +278,7 @@ export default function AdminOrdersPage() {
       })
       download(csv, `qms-orders${includeItems ? '-items' : ''}-${new Date().toISOString().slice(0, 10)}.csv`)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Export failed.')
+      toast.error(err instanceof Error ? err.message : 'Could not make the spreadsheet. Please try again.')
     }
   }
 
@@ -290,41 +290,41 @@ export default function AdminOrdersPage() {
     <div>
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="royal-title text-5xl sm:text-6xl">Orders</h1>
-          <p className="mt-2 text-sm text-white/50">{loading ? 'Loading…' : `${visible.length} of ${orders.length} shown`} · <Link href="/admin/reports" className="text-gold hover:underline">Reports</Link> · <Link href="/admin/returns" className="text-gold hover:underline">Returns</Link></p>
+          <h1 className="royal-title">Orders</h1>
+          <p className="mt-2 text-sm text-white/50">{loading ? 'Loading…' : `Showing ${visible.length} of ${orders.length} orders`} · <Link href="/admin/reports" className="text-gold hover:underline">Reports</Link> · <Link href="/admin/returns" className="text-gold hover:underline">Returns</Link></p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void exportCsv(false)} className="inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-white/15 px-3 text-xs font-semibold text-white/80 hover:border-gold/50"><Download size={14} /> Export orders</button>
-          <button type="button" onClick={() => void exportCsv(true)} className="inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-white/15 px-3 text-xs font-semibold text-white/80 hover:border-gold/50"><Download size={14} /> Export with items</button>
+          <button type="button" onClick={() => void exportCsv(false)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/80 hover:border-gold/50"><Download size={14} /> Download orders as spreadsheet (CSV)</button>
+          <button type="button" onClick={() => void exportCsv(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/80 hover:border-gold/50"><Download size={14} /> Download with items bought (CSV)</button>
         </div>
       </div>
 
       <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
         <form onSubmit={(event) => { event.preventDefault(); const value = String(new FormData(event.currentTarget).get('q') ?? ''); window.history.replaceState(null, '', value ? `/admin/orders?q=${encodeURIComponent(value)}` : '/admin/orders'); setQuery(value) }}>
-          <label htmlFor="orders-q" className="mb-1 block text-xs text-white/50">Search name, phone or email</label>
-          <input id="orders-q" name="q" type="search" defaultValue={query ?? ''} key={query ?? ''} className={inputClass} placeholder="Press Enter to search" />
+          <label htmlFor="orders-q" className="mb-1 block text-xs text-white/50">Find an order by name, phone or email</label>
+          <input id="orders-q" name="q" type="search" defaultValue={query ?? ''} key={query ?? ''} className={inputClass} placeholder="Type, then press Enter" />
         </form>
-        <div><label htmlFor="orders-status" className="mb-1 block text-xs text-white/50">Status</label><select id="orders-status" className={inputClass} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as OrderStatus | 'all')}><option value="all">All</option>{statuses.map((status) => <option key={status} value={status}>{labelFor(status)}</option>)}</select></div>
-        <div><label htmlFor="orders-from" className="mb-1 block text-xs text-white/50">From</label><input id="orders-from" type="date" className={inputClass} value={from} onChange={(event) => setFrom(event.target.value)} /></div>
-        <div><label htmlFor="orders-to" className="mb-1 block text-xs text-white/50">To</label><input id="orders-to" type="date" className={inputClass} value={to} onChange={(event) => setTo(event.target.value)} /></div>
+        <div><label htmlFor="orders-status" className="mb-1 block text-xs text-white/50">Order status</label><select id="orders-status" className={inputClass} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as OrderStatus | 'all')}><option value="all">All</option>{statuses.map((status) => <option key={status} value={status}>{labelFor(status)}</option>)}</select></div>
+        <div><label htmlFor="orders-from" className="mb-1 block text-xs text-white/50">From date</label><input id="orders-from" type="date" className={inputClass} value={from} onChange={(event) => setFrom(event.target.value)} /></div>
+        <div><label htmlFor="orders-to" className="mb-1 block text-xs text-white/50">To date</label><input id="orders-to" type="date" className={inputClass} value={to} onChange={(event) => setTo(event.target.value)} /></div>
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-white/55">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={allVisibleSelected} onChange={() => setSelected(allVisibleSelected ? new Set() : new Set(visible.map((order) => order.id)))} /> Select all shown</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={showUnpaid} onChange={(event) => setShowUnpaid(event.target.checked)} /> Show unpaid orders</label>
-        {query && <button type="button" className="text-gold hover:underline" onClick={() => { window.history.replaceState(null, '', '/admin/orders'); setQuery('') }}>Clear search “{query}”</button>}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={allVisibleSelected} onChange={() => setSelected(allVisibleSelected ? new Set() : new Set(visible.map((order) => order.id)))} /> Tick all orders shown</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={showUnpaid} onChange={(event) => setShowUnpaid(event.target.checked)} /> Also show orders not paid yet</label>
+        {query && <button type="button" className="text-gold hover:underline" onClick={() => { window.history.replaceState(null, '', '/admin/orders'); setQuery('') }}>Remove search “{query}”</button>}
       </div>
 
       {selected.size > 0 && (
-        <div className="sticky top-16 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-[2px] border border-gold/40 bg-[#14110d] p-3 md:top-2">
-          <span className="text-sm text-white/85">{selected.size} selected</span>
+        <div className="sticky top-16 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-[2px] border border-gold/40 bg-[#fff8e8] p-3 md:top-2">
+          <span className="text-sm text-white/85">{selected.size} orders ticked</span>
           <label htmlFor="bulk-status" className="sr-only">New status</label>
-          <select id="bulk-status" className="min-h-10 rounded-[2px] border border-white/15 bg-black px-2 text-sm text-white" value={bulkStatus} onChange={(event) => setBulkStatus(event.target.value as OrderStatus)}>
-            <option value="">Change status to…</option>
+          <select id="bulk-status" className="min-h-11 rounded-xl border border-white/15 bg-black px-2 text-sm text-white" value={bulkStatus} onChange={(event) => setBulkStatus(event.target.value as OrderStatus)}>
+            <option value="">Change status of ticked orders to…</option>
             {[...FLOW.map((step) => step.status), ...(cancelStage?.enabled !== false ? ['cancelled' as OrderStatus] : [])].map((status) => <option key={status} value={status}>{labelFor(status)}</option>)}
           </select>
-          <button type="button" disabled={!bulkStatus || bulkBusy} onClick={() => void applyBulk()} className="inline-flex min-h-10 items-center gap-2 rounded-[2px] bg-gold px-4 text-xs font-bold uppercase tracking-wider text-black disabled:opacity-50">{bulkBusy && <Loader2 size={14} className="animate-spin" />} Apply</button>
-          <button type="button" onClick={() => void exportCsv(true, true)} className="min-h-10 rounded-[2px] border border-white/15 px-3 text-xs text-white/80">Export selected</button>
-          <button type="button" onClick={() => setSelected(new Set())} className="min-h-10 px-2 text-xs text-white/55 hover:text-white">Clear</button>
+          <button type="button" disabled={!bulkStatus || bulkBusy} onClick={() => void applyBulk()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-5 text-sm font-semibold text-black disabled:opacity-50">{bulkBusy && <Loader2 size={14} className="animate-spin" />} Change status</button>
+          <button type="button" onClick={() => void exportCsv(true, true)} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm text-white/80">Download ticked orders (CSV)</button>
+          <button type="button" onClick={() => setSelected(new Set())} className="min-h-11 px-3 text-sm text-white/55 hover:text-white">Untick all</button>
         </div>
       )}
 
@@ -353,7 +353,7 @@ export default function AdminOrdersPage() {
                         <span className={`rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${STATUS_COLOR[order.status]}`}>{labelFor(order.status)}</span>
                         {paymentBadge && <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${paymentBadge.className}`}>{paymentBadge.label}</span>}
                         {order.cf_payment_id && <span className="font-mono text-[10px] text-white/35">Cashfree #{order.cf_payment_id}</span>}
-                        {order.edited_at && <span className="text-[10px] text-white/35">edited</span>}
+                        {order.edited_at && <span className="text-[10px] text-white/35">changed after ordering</span>}
                       </div>
                       <div className="font-medium text-white">{order.customer_name}</div>
                       <div className="mt-1 flex flex-col gap-0.5 text-xs leading-5 text-white/50 sm:flex-row sm:flex-wrap sm:gap-x-2">
@@ -384,26 +384,26 @@ export default function AdminOrdersPage() {
                   </div>
                 )}
 
-                {order.notes && <p className="mb-2 rounded-lg border border-white/5 bg-black/20 px-3 py-2 text-xs italic leading-5 text-white/45">Customer note: {order.notes}</p>}
-                {order.admin_notes && <p className="mb-2 rounded-lg border border-gold/15 bg-gold/5 px-3 py-2 text-xs leading-5 text-white/60">Admin note: {order.admin_notes}</p>}
-                {isCancelled && order.cancel_reason && <p className="mb-2 text-xs text-red-300/80">Cancelled: {order.cancel_reason}</p>}
+                {order.notes && <p className="mb-2 rounded-lg border border-white/5 bg-black/20 px-3 py-2 text-xs italic leading-5 text-white/45">Note from customer: {order.notes}</p>}
+                {order.admin_notes && <p className="mb-2 rounded-lg border border-gold/15 bg-gold/5 px-3 py-2 text-xs leading-5 text-white/60">Private note: {order.admin_notes}</p>}
+                {isCancelled && order.cancel_reason && <p className="mb-2 text-xs text-red-300/80">Reason for cancelling: {order.cancel_reason}</p>}
 
                 <div className="mb-4 flex flex-wrap gap-2">
-                  {editingId !== order.id && <button type="button" onClick={() => setEditingId(order.id)} className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] border border-white/15 px-3 text-xs text-white/75 hover:border-gold/50"><Pencil size={13} /> Edit</button>}
-                  {!awaitingPayment && <a href={`/invoice/${order.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] border border-white/15 px-3 text-xs text-white/75 hover:border-gold/50"><FileText size={13} /> Invoice</a>}
+                  {editingId !== order.id && <button type="button" onClick={() => setEditingId(order.id)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 px-4 text-sm text-white/75 hover:border-gold/50"><Pencil size={13} /> Edit this order</button>}
+                  {!awaitingPayment && <a href={`/invoice/${order.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 px-4 text-sm text-white/75 hover:border-gold/50"><FileText size={13} /> Open bill (invoice)</a>}
                 </div>
 
                 {(awaitingPayment || needsRefund || order.payment_status === 'refund_pending') && (
                   <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-xs text-white/60">
-                    <span className="flex-1">{awaitingPayment ? 'Waiting for the customer to pay. Unpaid orders are cancelled automatically after the payment window.' : needsRefund ? 'This order was paid but is cancelled. Refund the customer.' : 'Refund is being processed by Cashfree.'}</span>
-                    {(awaitingPayment || order.payment_status === 'refund_pending') && <button type="button" disabled={isBusy} onClick={() => void handleRecheck(order)} className="rounded-[2px] border border-white/15 px-3 py-2 text-white/80 hover:border-gold/50 disabled:opacity-50">Recheck payment</button>}
-                    {needsRefund && <button type="button" disabled={isBusy} onClick={() => void handleRefund(order)} className="rounded-[2px] border border-red-400/40 px-3 py-2 text-red-300 hover:bg-red-500/10 disabled:opacity-50">Refund ₹{Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')}</button>}
+                    <span className="flex-1">{awaitingPayment ? 'Waiting for the customer to pay. If they do not pay in time, the order is cancelled by itself.' : needsRefund ? 'This order was paid but then cancelled. Please send the money back.' : 'Cashfree is sending the money back.'}</span>
+                    {(awaitingPayment || order.payment_status === 'refund_pending') && <button type="button" disabled={isBusy} onClick={() => void handleRecheck(order)} className="min-h-11 rounded-xl border border-white/15 px-4 py-2 text-white/80 hover:border-gold/50 disabled:opacity-50">Check payment again</button>}
+                    {needsRefund && <button type="button" disabled={isBusy} onClick={() => void handleRefund(order)} className="min-h-11 rounded-xl border border-red-400/40 px-4 py-2 text-red-300 hover:bg-red-500/10 disabled:opacity-50">Send back ₹{Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')}</button>}
                   </div>
                 )}
 
                 {!awaitingPayment && !isCancelled && (
                   <div>
-                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Update status</p>
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Change status of this order</p>
                     <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                       {FLOW.map((step, index) => {
                         const Icon = step.icon
@@ -421,7 +421,7 @@ export default function AdminOrdersPage() {
                       {cancelStage?.enabled !== false && (
                         <button type="button" disabled={isBusy} onClick={() => void handleUpdateStatus(order, 'cancelled')} className={`flex min-h-11 items-center justify-center gap-2 rounded-[2px] border border-red-500/25 bg-black px-3 py-2 text-sm font-medium text-red-300/80 hover:bg-red-500/10 disabled:cursor-not-allowed ${isBusy && updating?.status !== 'cancelled' ? 'opacity-50' : ''}`}>
                           {isBusy && updating?.status === 'cancelled' ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
-                          Cancel order
+                          Cancel this order
                         </button>
                       )}
                     </div>
@@ -430,7 +430,7 @@ export default function AdminOrdersPage() {
               </article>
             )
           })}
-          {visible.length === 0 && <div className="py-20 text-center text-white/25">No orders match.</div>}
+          {visible.length === 0 && <div className="py-20 text-center text-white/25">No orders found. Try a different search or date.</div>}
         </div>
       )}
     </div>

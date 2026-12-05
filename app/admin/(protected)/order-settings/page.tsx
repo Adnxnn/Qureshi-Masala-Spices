@@ -4,8 +4,8 @@ export default function OrderSettingsPage() {
   return (
     <ConfigPage
       section="orders"
-      title="Order Settings"
-      intro="Order stages and their emails, auto-confirmation, invoice details and the returns policy."
+      title="Order steps & invoice"
+      intro="Choose the steps an order goes through and the emails customers get. Also set bill details and the rules for returns."
     />
   )
 }

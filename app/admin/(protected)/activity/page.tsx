@@ -11,12 +11,12 @@ const TYPES = [
   ['product', 'Products'],
   ['recipe', 'Recipes'],
   ['promotion', 'Offers'],
-  ['promo_code', 'Promo codes (old)'],
+  ['promo_code', 'Discount codes (old)'],
   ['category', 'Categories'],
   ['page', 'Pages'],
   ['return', 'Returns'],
   ['store_settings', 'Store settings'],
-  ['site_config', 'Site settings'],
+  ['site_config', 'Website settings'],
   ['deal', 'Deal of the day'],
   ['review', 'Reviews'],
   ['process_steps', 'How we make it'],
@@ -27,7 +27,7 @@ function Changes({ before, after }: { before: unknown; after: unknown }) {
   if (before === null && after === null) return null
   return (
     <details className="mt-2 text-xs">
-      <summary className="cursor-pointer text-white/45 hover:text-white/70">Show details</summary>
+      <summary className="cursor-pointer text-white/45 hover:text-white/70">See what changed</summary>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         {before !== null && before !== undefined && <pre className="overflow-x-auto rounded bg-black/40 p-2 text-white/55">Before:{'\n'}{JSON.stringify(before, null, 2)}</pre>}
         {after !== null && after !== undefined && <pre className="overflow-x-auto rounded bg-black/40 p-2 text-white/75">After:{'\n'}{JSON.stringify(after, null, 2)}</pre>}
@@ -50,7 +50,7 @@ export default function ActivityPage() {
   }, [])
 
   useEffect(() => {
-    load(type).catch((error) => toast.error(error instanceof Error ? error.message : 'Could not load activity.'))
+    load(type).catch((error) => toast.error(error instanceof Error ? error.message : 'Could not load the list. Please refresh the page.'))
   }, [load, type])
 
   async function loadMore() {
@@ -69,12 +69,12 @@ export default function ActivityPage() {
     <div className="max-w-4xl">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold md:hidden">Audit</p>
-          <h1 className="royal-title text-5xl sm:text-6xl">Activity Log</h1>
-          <p className="mt-2 text-sm text-white/50">Every change made in the admin panel: who, what and when.</p>
+          
+          <h1 className="royal-title">What changed</h1>
+          <p className="mt-2 text-sm text-white/50">Everything your team changed here: who did it, what they did and when.</p>
         </div>
         <label className="text-xs text-white/50">
-          <span className="sr-only">Filter</span>
+          <span className="sr-only">Show only</span>
           <select value={type} onChange={(event) => setType(event.target.value)} className="min-h-11 rounded-[2px] border border-white/10 bg-black px-3 text-sm text-white">
             {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -85,7 +85,7 @@ export default function ActivityPage() {
         {!rows ? (
           <p className="p-5 text-sm text-white/40"><Loader2 size={16} className="mr-2 inline animate-spin" />Loading…</p>
         ) : rows.length === 0 ? (
-          <p className="p-8 text-center text-sm text-white/40">Nothing recorded yet. Changes appear here from now on.</p>
+          <p className="p-8 text-center text-sm text-white/40">Nothing here yet. When your team changes something, it shows up here.</p>
         ) : (
           <ul className="divide-y divide-white/5">
             {rows.map((row) => (
@@ -94,7 +94,7 @@ export default function ActivityPage() {
                   <p className="text-sm text-white/90">{row.summary}</p>
                   <time className="shrink-0 text-xs text-white/40" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                <p className="mt-1 text-xs text-white/45">{row.actor_email ?? 'Unknown'}{row.actor_role ? ` · ${row.actor_role}` : ''}</p>
+                <p className="mt-1 text-xs text-white/45">{row.actor_email ?? 'Someone we do not know'}{row.actor_role ? ` · ${row.actor_role}` : ''}</p>
                 <Changes before={row.before_value} after={row.after_value} />
               </li>
             ))}
@@ -102,8 +102,8 @@ export default function ActivityPage() {
         )}
       </section>
       {rows && rows.length > 0 && !done && (
-        <button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="mt-4 min-h-11 rounded-[2px] border border-white/15 px-4 text-xs font-semibold uppercase tracking-wider text-white/75 hover:border-gold/50 disabled:opacity-50">
-          {loadingMore ? 'Loading…' : 'Load older'}
+        <button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="mt-4 min-h-11 rounded-xl border border-white/15 px-5 text-sm font-semibold text-white/75 hover:border-gold/50 disabled:opacity-50">
+          {loadingMore ? 'Loading…' : 'Show older changes'}
         </button>
       )}
     </div>

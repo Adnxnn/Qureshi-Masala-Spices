@@ -162,7 +162,7 @@ export default function AdminRecipesPage() {
       setFormError(
         error instanceof Error
           ? error.message
-          : 'The recipe could not be saved.'
+          : 'Could not save the recipe. Please try again.'
       )
     } finally {
       setIsSaving(false)
@@ -189,7 +189,7 @@ export default function AdminRecipesPage() {
 
   const handleDelete = async (id: string) => {
     const confirmed = window.confirm(
-      'Are you sure you want to delete this recipe?'
+      'Delete this recipe for good? You cannot undo this.'
     )
 
     if (!confirmed) return
@@ -201,7 +201,7 @@ export default function AdminRecipesPage() {
       window.alert(
         error instanceof Error
           ? error.message
-          : 'The recipe could not be deleted.'
+          : 'Could not delete the recipe. Please try again.'
       )
     }
   }
@@ -210,8 +210,8 @@ export default function AdminRecipesPage() {
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold md:hidden">
-            Content management
+          <p className="mb-1.5 text-xs font-semibold text-gold md:hidden">
+            Website content
           </p>
           <h1 className="royal-title text-5xl sm:text-6xl">
             Recipes
@@ -228,32 +228,32 @@ export default function AdminRecipesPage() {
               setShowForm(true)
             }
           }}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[2px] bg-gold px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:min-h-11 sm:w-auto"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold px-6 py-2.5 text-base font-semibold text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:min-h-11 sm:w-auto"
         >
           <Plus size={14} aria-hidden="true" />
-          {showForm ? 'Cancel' : 'Add Recipe'}
+          {showForm ? 'Cancel' : 'Add a new recipe'}
         </button>
       </div>
 
       {showForm && (
-        <div className="mb-8 scroll-mt-24 rounded-[3px] border border-white/10 bg-[#111] p-4 sm:p-6">
-          <h2 className="mb-5 text-sm font-semibold tracking-wider text-white">
-            {editingId ? 'Edit Recipe' : 'New Recipe'}
+        <div className="mb-8 scroll-mt-24 rounded-[3px] border border-white/10 bg-white p-4 sm:p-6">
+          <h2 className="mb-5 text-lg font-semibold text-white">
+            {editingId ? 'Change this recipe' : 'New recipe'}
           </h2>
 
           <form onSubmit={handleSubmit} className="space-y-7">
             <section className="space-y-4">
-              <h3 className="text-xs uppercase tracking-wider text-gold">
-                Basic Information
+              <h3 className="text-sm font-semibold text-gold">
+                About the recipe
               </h3>
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div>
                   <label
                     htmlFor="recipe-name"
-                    className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                    className="mb-1 block text-sm font-medium text-white/80"
                   >
-                    Recipe name *
+                    Recipe name (required)
                   </label>
 
                   <input
@@ -266,7 +266,7 @@ export default function AdminRecipesPage() {
                         name: event.target.value,
                       }))
                     }
-                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                     required
                   />
                 </div>
@@ -274,9 +274,9 @@ export default function AdminRecipesPage() {
                 <div>
                   <label
                     htmlFor="recipe-category"
-                    className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                    className="mb-1 block text-sm font-medium text-white/80"
                   >
-                    Cuisine / category
+                    Kind of food (for example: North Indian)
                   </label>
 
                   <input
@@ -289,7 +289,7 @@ export default function AdminRecipesPage() {
                         cuisine_or_category: event.target.value,
                       }))
                     }
-                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                   />
                 </div>
               </div>
@@ -297,9 +297,9 @@ export default function AdminRecipesPage() {
               <div>
                 <label
                   htmlFor="recipe-short-description"
-                  className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                  className="mb-1 block text-sm font-medium text-white/80"
                 >
-                  Short description *
+                  Short description (required)
                 </label>
 
                 <input
@@ -312,7 +312,7 @@ export default function AdminRecipesPage() {
                       short_description: event.target.value,
                     }))
                   }
-                  className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                  className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                   required
                 />
               </div>
@@ -320,9 +320,9 @@ export default function AdminRecipesPage() {
               <div>
                 <label
                   htmlFor="recipe-full-description"
-                  className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                  className="mb-1 block text-sm font-medium text-white/80"
                 >
-                  Full description
+                  Full description (optional)
                 </label>
 
                 <textarea
@@ -335,23 +335,23 @@ export default function AdminRecipesPage() {
                       full_description: event.target.value,
                     }))
                   }
-                  className="w-full resize-none border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                  className="w-full resize-none border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                 />
               </div>
             </section>
 
             <section className="space-y-4">
-              <h3 className="text-xs uppercase tracking-wider text-gold">
-                Cooking Information
+              <h3 className="text-sm font-semibold text-gold">
+                Cooking details
               </h3>
 
               <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 md:grid-cols-4">
                 <div>
                   <label
                     htmlFor="preparation-time"
-                    className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                    className="mb-1 block text-sm font-medium text-white/80"
                   >
-                    Preparation time
+                    Getting ready time (minutes)
                   </label>
 
                   <input
@@ -367,16 +367,16 @@ export default function AdminRecipesPage() {
                           : null,
                       }))
                     }
-                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="cooking-time"
-                    className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                    className="mb-1 block text-sm font-medium text-white/80"
                   >
-                    Cooking time
+                    Cooking time (minutes)
                   </label>
 
                   <input
@@ -392,16 +392,16 @@ export default function AdminRecipesPage() {
                           : null,
                       }))
                     }
-                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="servings"
-                    className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                    className="mb-1 block text-sm font-medium text-white/80"
                   >
-                    Servings
+                    How many people it feeds
                   </label>
 
                   <input
@@ -417,16 +417,16 @@ export default function AdminRecipesPage() {
                           : null,
                       }))
                     }
-                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="difficulty"
-                    className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                    className="mb-1 block text-sm font-medium text-white/80"
                   >
-                    Difficulty
+                    How hard is it?
                   </label>
 
                   <select
@@ -438,7 +438,7 @@ export default function AdminRecipesPage() {
                         difficulty: event.target.value as Recipe['difficulty'],
                       }))
                     }
-                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                   >
                     <option value="Easy">Easy</option>
                     <option value="Medium">Medium</option>
@@ -461,8 +461,8 @@ export default function AdminRecipesPage() {
                     className="rounded border-white/30 bg-black text-gold"
                   />
 
-                  <span className="text-[10px] uppercase tracking-wider text-white/60">
-                    Vegetarian
+                  <span className="text-sm text-white/80">
+                    No meat (vegetarian)
                   </span>
                 </label>
 
@@ -479,8 +479,8 @@ export default function AdminRecipesPage() {
                     className="rounded border-white/30 bg-black text-gold"
                   />
 
-                  <span className="text-[10px] uppercase tracking-wider text-white/60">
-                    Featured
+                  <span className="text-sm text-white/80">
+                    Show on the homepage
                   </span>
                 </label>
 
@@ -497,22 +497,22 @@ export default function AdminRecipesPage() {
                     className="rounded border-white/30 bg-black text-gold"
                   />
 
-                  <span className="text-[10px] uppercase tracking-wider text-white/60">
-                    Published
+                  <span className="text-sm text-white/80">
+                    Show on the website
                   </span>
                 </label>
               </div>
             </section>
 
             <section className="space-y-4">
-              <h3 className="text-xs uppercase tracking-wider text-gold">
-                Recipe Media
+              <h3 className="text-sm font-semibold text-gold">
+                Pictures and videos
               </h3>
 
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <RecipeImageUploader
-                  label="Recipe thumbnail"
-                  description="Main image shown on recipe cards and the recipe page."
+                  label="Main picture"
+                  description="This picture shows on the recipe card and the recipe page."
                   value={
                     formData.thumbnail_url
                       ? [formData.thumbnail_url]
@@ -528,8 +528,8 @@ export default function AdminRecipesPage() {
                 />
 
                 <RecipeImageUploader
-                  label="Additional recipe images"
-                  description="Optional gallery images. Add up to six."
+                  label="More pictures"
+                  description="Optional. You can add up to six."
                   value={formData.additional_images || []}
                   onChange={(urls) =>
                     setFormData((current) => ({
@@ -545,9 +545,9 @@ export default function AdminRecipesPage() {
                 <div>
                   <label
                     htmlFor="video-url"
-                    className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                    className="mb-1 block text-sm font-medium text-white/80"
                   >
-                    Video URL
+                    Video link (optional)
                   </label>
 
                   <input
@@ -560,16 +560,16 @@ export default function AdminRecipesPage() {
                         video_url: event.target.value || null,
                       }))
                     }
-                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="external-video-url"
-                    className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                    className="mb-1 block text-sm font-medium text-white/80"
                   >
-                    External video URL
+                    YouTube or Instagram link (optional)
                   </label>
 
                   <input
@@ -582,16 +582,16 @@ export default function AdminRecipesPage() {
                         external_video_url: event.target.value || null,
                       }))
                     }
-                    placeholder="YouTube, Instagram or another video URL"
-                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                    placeholder="Paste the video link here"
+                    className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                   />
                 </div>
               </div>
             </section>
 
             <section className="space-y-4">
-              <h3 className="text-xs uppercase tracking-wider text-gold">
-                Ingredients
+              <h3 className="text-sm font-semibold text-gold">
+                What you need (ingredients)
               </h3>
 
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -607,16 +607,16 @@ export default function AdminRecipesPage() {
                       handleAddIngredient()
                     }
                   }}
-                  placeholder="Add an ingredient..."
+                  placeholder="Type one ingredient, then click Add"
                   className="min-h-12 min-w-0 flex-1 rounded-[2px] border border-white/10 bg-black px-3 py-2 text-white focus:border-gold focus:outline-none sm:min-h-11 sm:text-sm"
                 />
 
                 <button
                   type="button"
                   onClick={handleAddIngredient}
-                  className="min-h-12 rounded-[2px] bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20 sm:min-h-11"
+                  className="min-h-12 rounded-xl bg-white/10 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20 sm:min-h-11"
                 >
-                  Add
+                  Add this ingredient
                 </button>
               </div>
 
@@ -627,7 +627,7 @@ export default function AdminRecipesPage() {
                       key={`${ingredient.text}-${index}`}
                       className="flex items-center justify-between gap-2 rounded-[2px] border border-white/5 bg-black/50 px-3 py-2"
                     >
-                      <span className="min-w-0 break-words text-xs leading-5 text-white/80">
+                      <span className="min-w-0 break-words text-sm leading-5 text-white/80">
                         {ingredient.text}
                       </span>
 
@@ -635,7 +635,7 @@ export default function AdminRecipesPage() {
                         type="button"
                         onClick={() => handleRemoveIngredient(index)}
                         aria-label={`Remove ingredient ${index + 1}`}
-                        className="flex h-9 w-9 items-center justify-center text-red-400 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                        className="flex h-11 w-11 items-center justify-center text-red-400 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                       >
                         <X size={14} aria-hidden="true" />
                       </button>
@@ -646,8 +646,8 @@ export default function AdminRecipesPage() {
             </section>
 
             <section className="space-y-4">
-              <h3 className="text-xs uppercase tracking-wider text-gold">
-                Preparation Steps
+              <h3 className="text-sm font-semibold text-gold">
+                How to make it (steps)
               </h3>
 
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -661,16 +661,16 @@ export default function AdminRecipesPage() {
                       handleAddStep()
                     }
                   }}
-                  placeholder="Add a preparation step..."
+                  placeholder="Type one step, then click Add"
                   className="min-h-12 min-w-0 flex-1 rounded-[2px] border border-white/10 bg-black px-3 py-2 text-white focus:border-gold focus:outline-none sm:min-h-11 sm:text-sm"
                 />
 
                 <button
                   type="button"
                   onClick={handleAddStep}
-                  className="min-h-12 rounded-[2px] bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20 sm:min-h-11"
+                  className="min-h-12 rounded-xl bg-white/10 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20 sm:min-h-11"
                 >
-                  Add
+                  Add this step
                 </button>
               </div>
 
@@ -686,7 +686,7 @@ export default function AdminRecipesPage() {
                           {index + 1}.
                         </span>
 
-                        <span className="min-w-0 break-words text-xs leading-5 text-white/80">
+                        <span className="min-w-0 break-words text-sm leading-5 text-white/80">
                           {step.text}
                         </span>
                       </div>
@@ -694,8 +694,8 @@ export default function AdminRecipesPage() {
                       <button
                         type="button"
                         onClick={() => handleRemoveStep(index)}
-                        aria-label={`Remove preparation step ${index + 1}`}
-                        className="flex h-9 w-9 flex-shrink-0 items-center justify-center text-red-400 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                        aria-label={`Remove step ${index + 1}`}
+                        className="flex h-11 w-11 flex-shrink-0 items-center justify-center text-red-400 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                       >
                         <X size={14} aria-hidden="true" />
                       </button>
@@ -706,16 +706,16 @@ export default function AdminRecipesPage() {
             </section>
 
             <section className="space-y-4">
-              <h3 className="text-xs uppercase tracking-wider text-gold">
-                SEO
+              <h3 className="text-sm font-semibold text-gold">
+                For Google search (optional)
               </h3>
 
               <div>
                 <label
                   htmlFor="seo-title"
-                  className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                  className="mb-1 block text-sm font-medium text-white/80"
                 >
-                  SEO title
+                  Title people see on Google
                 </label>
 
                 <input
@@ -728,16 +728,16 @@ export default function AdminRecipesPage() {
                       seo_title: event.target.value,
                     }))
                   }
-                  className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                  className="min-h-11 w-full border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="seo-description"
-                  className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-white/40"
+                  className="mb-1 block text-sm font-medium text-white/80"
                 >
-                  SEO description
+                  Short text people see on Google
                 </label>
 
                 <textarea
@@ -750,7 +750,7 @@ export default function AdminRecipesPage() {
                       seo_description: event.target.value,
                     }))
                   }
-                  className="w-full resize-none border border-white/10 bg-black px-3 py-2 text-xs text-white focus:border-gold focus:outline-none"
+                  className="w-full resize-none border border-white/10 bg-black px-3 py-2 text-sm text-white focus:border-gold focus:outline-none"
                 />
               </div>
             </section>
@@ -758,7 +758,7 @@ export default function AdminRecipesPage() {
             {formError && (
               <p
                 role="alert"
-                className="rounded border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+                className="rounded border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300"
               >
                 {formError}
               </p>
@@ -768,7 +768,7 @@ export default function AdminRecipesPage() {
               <button
                 type="submit"
                 disabled={isSaving}
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[2px] bg-gold py-2.5 text-xs font-bold uppercase tracking-wider text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-70 sm:min-h-11"
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gold py-2.5 text-base font-semibold text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-70 sm:min-h-11"
               >
                 {isSaving && (
                   <Loader2
@@ -781,15 +781,15 @@ export default function AdminRecipesPage() {
                 {isSaving
                   ? 'Saving…'
                   : editingId
-                    ? 'Update Recipe'
-                    : 'Create Recipe'}
+                    ? 'Save changes'
+                    : 'Save recipe'}
               </button>
 
               <button
                 type="button"
                 onClick={closeForm}
                 disabled={isSaving}
-                className="min-h-12 rounded-[2px] bg-white/10 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-white/20 disabled:opacity-50 sm:min-h-11"
+                className="min-h-12 rounded-xl bg-white/10 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/20 disabled:opacity-50 sm:min-h-11"
               >
                 Cancel
               </button>
@@ -802,7 +802,7 @@ export default function AdminRecipesPage() {
         {recipes.map((recipe) => (
           <article
             key={recipe.id}
-            className="overflow-hidden rounded-[2px] border border-white/10 bg-[#111] p-4"
+            className="overflow-hidden rounded-[2px] border border-white/10 bg-white p-4"
           >
             {recipe.thumbnail_url && (
               <div className="mb-4 h-40 overflow-hidden rounded border border-white/5">
@@ -826,7 +826,7 @@ export default function AdminRecipesPage() {
                 {recipe.is_featured && (
                   <span
                     className="text-xs text-yellow-500"
-                    aria-label="Featured recipe"
+                    aria-label="Shown on the homepage"
                   >
                     ★
                   </span>
@@ -835,10 +835,10 @@ export default function AdminRecipesPage() {
                 {recipe.is_published ? (
                   <span className="flex items-center gap-1 text-xs text-green-400">
                     <Check size={10} aria-hidden="true" />
-                    Published
+                    On the website
                   </span>
                 ) : (
-                  <span className="text-xs text-orange-400">Draft</span>
+                  <span className="text-xs text-orange-400">Not on website yet</span>
                 )}
               </div>
             </div>
@@ -851,14 +851,14 @@ export default function AdminRecipesPage() {
               {recipe.preparation_time && (
                 <div className="flex items-center gap-1">
                   <Clock size={12} aria-hidden="true" />
-                  <span>{recipe.preparation_time}m prep</span>
+                  <span>{recipe.preparation_time} min to get ready</span>
                 </div>
               )}
 
               {recipe.servings && (
                 <div className="flex items-center gap-1">
                   <Users size={12} aria-hidden="true" />
-                  <span>{recipe.servings} servings</span>
+                  <span>feeds {recipe.servings}</span>
                 </div>
               )}
 
@@ -879,19 +879,20 @@ export default function AdminRecipesPage() {
               <button
                 type="button"
                 onClick={() => handleEdit(recipe)}
-                className="flex min-h-11 flex-1 items-center justify-center gap-1 bg-white/10 px-3 py-2 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
               >
                 <Edit2 size={12} aria-hidden="true" />
-                Edit
+                Change this recipe
               </button>
 
               <button
                 type="button"
                 onClick={() => handleDelete(recipe.id)}
-                aria-label={`Delete ${recipe.name}`}
-                className="flex h-11 w-11 items-center justify-center bg-red-500/10 text-red-400 transition-colors hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                aria-label={`Delete the recipe ${recipe.name}`}
+                className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-red-500/10 px-3 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
               >
                 <Trash2 size={14} aria-hidden="true" />
+                Delete this recipe
               </button>
             </div>
           </article>
@@ -900,7 +901,7 @@ export default function AdminRecipesPage() {
 
       {recipes.length === 0 && !showForm && (
         <div className="py-20 text-center text-sm text-white/30">
-          No recipes found. Select Add Recipe to create your first recipe.
+          You have no recipes yet. Click “Add a new recipe” to make your first one.
         </div>
       )}
     </div>

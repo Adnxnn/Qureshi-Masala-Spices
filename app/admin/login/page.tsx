@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { LockKeyhole, Mail } from 'lucide-react'
 import { requestAdminLoginCode, verifyAdminLoginCode } from '@/lib/actions'
-import AuthBackdrop from '@/components/site/AuthBackdrop'
 
 export default function AdminLogin() {
   const router = useRouter()
@@ -62,14 +61,14 @@ export default function AdminLogin() {
   }
 
   return (
-    <div className="royal-auth-stage royal-grain flex min-h-[100svh] items-center justify-center px-4 py-8 sm:px-6">
-      <AuthBackdrop />
+    <div className="customer-site">
+    <div className="royal-auth-stage flex min-h-[100svh] items-center justify-center px-4 py-8 sm:px-6">
       <div className="relative z-10 w-full max-w-sm">
         <div className="mb-7 text-center sm:mb-9">
           <BrandMark className="mx-auto" />
           <div className="mt-5 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-gold"><LockKeyhole size={15} aria-hidden="true" />Admin access</div>
-          <h1 className="royal-title mt-3 text-5xl">Private access.</h1>
-          <p className="mt-2 text-sm leading-6 text-white/50">Enter the one-time code sent to your approved admin email. No password needed.</p>
+          <h1 className="royal-title mt-3 text-5xl">Shop owner sign in</h1>
+          <p className="mt-2 text-sm leading-6 text-white/50">Type your email. We will email you a code. No password needed.</p>
         </div>
 
         <div className="royal-auth-card p-5 sm:p-7">
@@ -92,6 +91,7 @@ export default function AdminLogin() {
 
         <div className="mt-6 text-center"><Link href="/" className="inline-flex min-h-11 items-center px-3 text-sm text-white/50 transition hover:text-gold">Back to the website</Link></div>
       </div>
+    </div>
     </div>
   )
 }

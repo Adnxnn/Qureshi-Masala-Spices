@@ -4,8 +4,8 @@ export default function StorefrontPage() {
   return (
     <ConfigPage
       section="storefront"
-      title="Storefront"
-      intro="Homepage layout, announcement bar, banners, popup, menu and footer. Save a draft, preview it on the website, then publish."
+      title="Website look"
+      intro="Change how your website looks: the top message, banners, popup, menu and bottom of the page. Save draft = customers cannot see it yet. Preview = look at it on the website first. Publish = customers see it now."
     />
   )
 }

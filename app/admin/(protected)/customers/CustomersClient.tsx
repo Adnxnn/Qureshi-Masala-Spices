@@ -26,7 +26,7 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
 
   useEffect(() => {
     adminListCustomers().then(setCustomers).catch((error) => {
-      toast.error(error instanceof Error ? error.message : 'Could not load customers.')
+      toast.error(error instanceof Error ? error.message : 'Could not load the customers. Please refresh the page.')
       setCustomers([])
     })
   }, [])
@@ -78,12 +78,12 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
       link.click()
       URL.revokeObjectURL(url)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Export failed.')
+      toast.error(error instanceof Error ? error.message : 'Could not make the spreadsheet. Please try again.')
     }
   }
 
   const FILTERS: Array<[Filter, string]> = [
-    ['all', 'All'], ['vip', 'VIP'], ['regular', 'Regular'], ['new', 'New'], ['no_orders', 'No orders yet'], ['inactive', 'Inactive'], ['guest', 'No account'], ['blocked', 'Blocked'],
+    ['all', 'All'], ['vip', 'VIP'], ['regular', 'Regular'], ['new', 'New'], ['no_orders', 'No orders yet'], ['inactive', 'Not bought for a long time'], ['guest', 'No account'], ['blocked', 'Blocked'],
   ]
   const rules = getConfigGroup('customer_segments')
 
@@ -91,15 +91,15 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
     <div className="max-w-6xl space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="royal-title text-5xl sm:text-6xl">Customers</h1>
-          <p className="mt-2 text-sm text-white/50">Everyone with an account or a past order. Spend counts orders that are not cancelled or unpaid.</p>
+          <h1 className="royal-title">Customers</h1>
+          <p className="mt-2 text-sm text-white/50">Everyone who has an account or has ordered before. Money spent counts only orders that are not cancelled or unpaid.</p>
         </div>
-        <button type="button" onClick={() => void exportCsv()} disabled={!shown.length} className="inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-white/15 px-3 text-xs font-semibold text-white/80 hover:border-gold/50 disabled:opacity-50"><Download size={14} /> Export {filter === 'all' && !query ? 'all' : 'these'}</button>
+        <button type="button" onClick={() => void exportCsv()} disabled={!shown.length} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/80 hover:border-gold/50 disabled:opacity-50"><Download size={14} /> Download {filter === 'all' && !query ? 'all customers' : 'these customers'} as spreadsheet (CSV)</button>
       </div>
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.filter(([value]) => value === 'all' || counts[value] > 0).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`min-h-10 rounded-full border px-3 text-xs ${filter === value ? 'border-gold bg-gold/15 text-white' : 'border-white/10 text-white/70 hover:border-gold/50'}`}>
+          <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`min-h-11 rounded-full border px-4 text-sm ${filter === value ? 'border-gold bg-gold/15 text-white' : 'border-white/10 text-white/70 hover:border-gold/50'}`}>
             {label} <span className="text-white/40">{counts[value]}</span>
           </button>
         ))}
@@ -107,14 +107,14 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
 
       <div className="grid gap-2 sm:grid-cols-[1fr_12rem]">
         <div>
-          <label htmlFor="cust-search" className="sr-only">Search customers</label>
-          <input id="cust-search" className={inputClass} placeholder="Search name, email, phone, city or tag" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <label htmlFor="cust-search" className="sr-only">Find a customer</label>
+          <input id="cust-search" className={inputClass} placeholder="Type a name, email, phone, city or tag" value={query} onChange={(event) => setQuery(event.target.value)} />
         </div>
         <div>
-          <label htmlFor="cust-sort" className="sr-only">Sort</label>
+          <label htmlFor="cust-sort" className="sr-only">Show in this order</label>
           <select id="cust-sort" className={inputClass} value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-            <option value="recent">Latest order</option>
-            <option value="spend">Most spent</option>
+            <option value="recent">Ordered most recently</option>
+            <option value="spend">Spent the most money</option>
             <option value="orders">Most orders</option>
             <option value="joined">Newest account</option>
           </select>
@@ -124,7 +124,7 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
       {customers === null ? (
         <p className="py-16 text-center text-sm text-white/40"><Loader2 size={16} className="mr-2 inline animate-spin" />Loading…</p>
       ) : shown.length === 0 ? (
-        <p className="py-16 text-center text-sm text-white/40">No customers match.</p>
+        <p className="py-16 text-center text-sm text-white/40">No customers found. Try a different search.</p>
       ) : (
         <>
           <div className="overflow-x-auto rounded-[2px] border border-white/10 bg-dark">
@@ -132,9 +132,9 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
               <thead>
                 <tr className="text-left text-xs text-white/40">
                   <th className="p-3 font-medium">Customer</th>
-                  <th className="p-3 font-medium">Group</th>
+                  <th className="p-3 font-medium">Type of customer</th>
                   <th className="p-3 text-right font-medium">Orders</th>
-                  <th className="p-3 text-right font-medium">Spent</th>
+                  <th className="p-3 text-right font-medium">Money spent</th>
                   <th className="p-3 font-medium">Last order</th>
                 </tr>
               </thead>
@@ -142,12 +142,12 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
                 {pageRows.map((c) => (
                   <tr key={c.key} className="border-t border-white/5">
                     <td className="p-3">
-                      <Link href={`/admin/customers/${c.key}`} className="font-medium text-white hover:text-gold">{c.name || c.email || 'Unnamed'}</Link>
+                      <Link href={`/admin/customers/${c.key}`} className="font-medium text-white hover:text-gold">{c.name || c.email || 'No name'}</Link>
                       <p className="text-xs text-white/45">{[c.email, c.phone, c.city].filter(Boolean).join(' · ')}</p>
                       {(c.tags.length > 0 || c.blocked || !c.userId || c.isAdmin) && (
                         <p className="mt-1 flex flex-wrap gap-1">
                           {c.blocked && <span className="rounded-full bg-red-500/15 px-2 text-[11px] text-red-300">Blocked</span>}
-                          {c.isAdmin && <span className="rounded-full bg-white/10 px-2 text-[11px] text-white/60">Team</span>}
+                          {c.isAdmin && <span className="rounded-full bg-white/10 px-2 text-[11px] text-white/60">Our team</span>}
                           {!c.userId && <span className="rounded-full bg-white/5 px-2 text-[11px] text-white/50">No account</span>}
                           {c.tags.map((tag) => <span key={tag} className="rounded-full border border-white/10 px-2 text-[11px] text-white/60">{tag}</span>)}
                         </p>
@@ -155,7 +155,7 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
                     </td>
                     <td className="p-3">
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${SEGMENT_STYLE[c.segment]}`}>{SEGMENT_LABELS[c.segment]}</span>
-                      {c.inactive && <span className="ml-1 rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-white/50">Inactive</span>}
+                      {c.inactive && <span className="ml-1 rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-white/50">Not bought for a long time</span>}
                     </td>
                     <td className="p-3 text-right text-white/80">{c.orders}</td>
                     <td className="p-3 text-right text-white">{money(c.spend)}</td>
@@ -169,8 +169,8 @@ export default function CustomersClient({ canEditRules }: { canEditRules: boolea
             <div className="flex items-center justify-between text-xs text-white/55">
               <span>{page * PAGE_SIZE + 1}–{Math.min(shown.length, (page + 1) * PAGE_SIZE)} of {shown.length}</span>
               <div className="flex gap-2">
-                <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="min-h-10 rounded-[2px] border border-white/15 px-3 disabled:opacity-40">Previous</button>
-                <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="min-h-10 rounded-[2px] border border-white/15 px-3 disabled:opacity-40">Next</button>
+                <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm disabled:opacity-40">Previous page</button>
+                <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm disabled:opacity-40">Next page</button>
               </div>
             </div>
           )}
