@@ -22,6 +22,8 @@ export const metadata: Metadata = {
     images: [{ url: '/images/qms-logo-tradition.png', width: 720, height: 335, alt: BRAND_NAME }],
   },
   twitter: { card: 'summary_large_image', title: BRAND_NAME, description: BRAND_DESCRIPTION, images: ['/images/qms-logo-tradition.png'] },
+  // Google Search Console "HTML tag" verification code (Vercel env var).
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 }
 
 // Tells Google the site name and logo to show in search results.
@@ -43,7 +45,8 @@ const STRUCTURED_DATA = {
       name: BRAND_NAME,
       alternateName: ['QMS Foods'],
       url: `${SITE_URL}/`,
-      logo: `${SITE_URL}/images/qms-logo-tradition.png`,
+      logo: { '@type': 'ImageObject', url: `${SITE_URL}/images/qms-icon-512.png`, width: 512, height: 512 },
+      image: `${SITE_URL}/images/qms-logo-tradition.png`,
       slogan: BRAND_TAGLINE,
       sameAs: ['https://www.instagram.com/qureshis_masala'],
     },

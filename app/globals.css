@@ -685,3 +685,7 @@ a {
 }.customer-site .royal-auth-stage { align-content: start; }
 .qms-auth-kicker { align-self: flex-start; }
 @media (min-width: 1024px) { .customer-site .royal-auth-stage { align-content: stretch; } }
+/* New QMS logo proportions (720x335) in the footer and sign-in pages. */
+.site-footer .qms-wordmark{width:176px;height:82px}
+.royal-auth-stage .qms-wordmark{width:190px;height:88px}
+@media(max-width:600px){.site-footer .qms-wordmark{width:150px;height:70px}}

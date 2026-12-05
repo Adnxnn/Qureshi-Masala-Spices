@@ -45,3 +45,8 @@
 @media(max-width:600px){.logo .logoMark{width:100px;height:47px;padding:0;border-radius:0}}
 @media(max-width:360px){.logo .logoMark{width:88px;height:41px}}
 @media(prefers-reduced-motion:reduce){.header{transition:none}}
+/* Logo in the menu / search panel header. */
+.panelHeader{justify-content:flex-start}
+.panelHeader .panelLogo{width:96px;height:45px;flex:none}
+.panelHeader h2{flex:1;font-size:20px}
+.panelHeader>button{margin-left:auto}
