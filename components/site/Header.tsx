@@ -8,6 +8,8 @@ import AccountMenu, { signOutEverywhere } from './AccountMenu'
 import { useSiteConfig } from '@/lib/site-config-client'
 import { useCart } from '@/lib/cart'
 import { useFavorites } from '@/lib/favorites'
+import { useCartDrawer } from '@/lib/cart-drawer'
+import CartDrawer from './CartDrawer'
 import type { User as UserType } from '@/types'
 import styles from './Navigation.module.css'
 
@@ -74,6 +76,7 @@ export default function Header({ user }: { user: UserType | null }) {
   const [mounted, setMounted] = useState(false)
   const { items } = useCart()
   const favoritesCount = useFavorites(state => state.productIds.length)
+  const openBag = useCartDrawer(state => state.show)
   const count = mounted ? items.reduce((sum, item) => sum + item.quantity, 0) : 0
   useEffect(() => { setMounted(true) }, [])
   useAdaptiveHeader(headerRef, pathname)
@@ -100,7 +103,7 @@ export default function Header({ user }: { user: UserType | null }) {
         <button aria-label="Search spices" onClick={e => openPanel('search', e.currentTarget)}><Search size={21} /></button>
         <AccountMenu user={user} className={styles.account} />
         {features.show_favorites && <Link href="/favorites" aria-label={'View favorites, ' + (mounted ? favoritesCount : 0) + ' items'} aria-current={pathname === '/favorites' ? 'page' : undefined}><Heart size={21} fill={pathname === '/favorites' ? 'currentColor' : 'none'} />{mounted && favoritesCount > 0 && <span className={styles.count}>{favoritesCount}</span>}</Link>}
-        <Link href="/order" aria-label={'View cart, ' + count + ' items'} aria-current={pathname === '/order' ? 'page' : undefined}><ShoppingBag size={21} />{count > 0 && <span className={styles.count}>{count}</span>}</Link>
+        <button type="button" onClick={openBag} aria-label={'Open your bag, ' + count + ' items'} aria-haspopup="dialog"><ShoppingBag size={21} />{count > 0 && <span className={styles.count}>{count}</span>}</button>
         <button className={styles.menuButton} aria-label="Open menu" onClick={e => openPanel('menu', e.currentTarget)}><Menu size={23} /></button>
       </div>
     </div></header>
@@ -111,5 +114,6 @@ export default function Header({ user }: { user: UserType | null }) {
         {panel === 'search' && <div className={styles.search}><p>Search for a spice or the dish you want to cook.</p><form action="/shop" onSubmit={close}><label htmlFor="global-search">Spice or dish name</label><div><input id="global-search" name="q" type="search" placeholder="Try biryani, kebab or turmeric" required /><button type="submit" aria-label="Search"><Search size={20} /></button></div></form><h3>A good place to start</h3><div className={styles.suggestions}>{['Biryani', 'Kebab', 'Chicken', 'Garam'].map(q => <Link onClick={close} key={q} href={'/shop?q=' + q}>{q}<ArrowUpRight size={16} /></Link>)}</div><Link onClick={close} href="/shop" className={styles.primary}>Explore all spices <ArrowUpRight size={18} /></Link></div>}
       </div>
     </dialog>
+    <CartDrawer />
   </>
 }

@@ -190,6 +190,18 @@ export default function OrderPage() {
     },
   });
 
+  // From the bag drawer ("Continue to checkout"): go straight to the address.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('step') !== 'details') return
+    const timer = window.setTimeout(() => {
+      const target = document.getElementById('delivery-heading')
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const empty = Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('#delivery-checkout-form input:not([type=checkbox]), #delivery-checkout-form textarea')).find((field) => !field.value && !field.disabled)
+      empty?.focus({ preventScroll: true })
+    }, 700)
+    return () => window.clearTimeout(timer)
+  }, []);
+
   useEffect(() => {
     async function loadUser() {
       try {

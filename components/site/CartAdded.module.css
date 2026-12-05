@@ -17,3 +17,4 @@
 .region .details{color:var(--qms-chilli-dark);font-weight:800}
 .region .toast :focus-visible{outline:3px solid var(--qms-chilli);outline-offset:2px}
 @media(max-width:767px){.region .toast{box-shadow:3px 3px 0 var(--qms-ink)}}
+.region .foot button:not(.sound){display:inline-flex;align-items:center;gap:8px;min-height:40px;color:var(--qms-chilli-dark);font-weight:800;font-size:14px;text-decoration:underline;text-underline-offset:4px}

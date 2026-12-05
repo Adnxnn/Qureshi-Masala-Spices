@@ -3,11 +3,13 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Check, ArrowRight, Volume2, VolumeX, X } from 'lucide-react'
+import { useCartDrawer } from '@/lib/cart-drawer'
 import { useCartNotifications } from '@/lib/cart-notifications'
 import styles from './CartAdded.module.css'
 
 export default function PremiumCartNotification() {
   const { notifications, soundEnabled, toggleSound, removeNotification } = useCartNotifications()
+  const openBag = useCartDrawer(state => state.show)
   const reducedMotion = useReducedMotion()
   return <div className={styles.region} aria-live="polite" aria-relevant="additions">
     <AnimatePresence mode="wait" initial={false}>
@@ -23,7 +25,7 @@ export default function PremiumCartNotification() {
           <div className={styles.words}><strong>Added to your bag</strong><p>{notification.productName}</p><span className={styles.details}><span>{notification.weightGrams >= 1000 ? `${notification.weightGrams / 1000} kg` : `${notification.weightGrams} g`} pack</span><span aria-hidden="true">·</span><span>Qty {notification.quantity}</span></span></div>
           {notification.productImage && <Image className={styles.product} src={notification.productImage} alt="" width={55} height={70} />}
         </div>
-        <div className={styles.foot}><Link href="/order" onClick={() => removeNotification(notification.id)}>View your bag <ArrowRight size={16} /></Link><button type="button" className={styles.sound} onClick={toggleSound} aria-label={soundEnabled ? 'Mute add-to-cart sound' : 'Turn on add-to-cart sound'} title={soundEnabled ? 'Mute sound' : 'Turn on sound'}>{soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}</button></div>
+        <div className={styles.foot}><button type="button" onClick={() => { removeNotification(notification.id); openBag() }}>View your bag <ArrowRight size={16} /></button><button type="button" className={styles.sound} onClick={toggleSound} aria-label={soundEnabled ? 'Mute add-to-cart sound' : 'Turn on add-to-cart sound'} title={soundEnabled ? 'Mute sound' : 'Turn on sound'}>{soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}</button></div>
       </motion.div>)}
     </AnimatePresence>
   </div>
