@@ -14,6 +14,7 @@ import {
   adminSaveProduct,
 } from '@/lib/product-actions'
 import { ScalarInput, inputClass } from '@/components/admin/ConfigFields'
+import { COMBO_TAG, NAME_PICTURE_LABEL } from '@/lib/combos'
 import type { Category, Product, ProductAttribute, ProductVariant } from '@/types'
 
 const BADGES = ['', 'Bestseller', 'New Arrival', 'Special Offer', 'Limited Edition', 'Popular']
@@ -68,6 +69,16 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
 
   const setVariant = (index: number, patch: Partial<ProductVariant>) => set('variants', variants.map((variant, i) => (i === index ? { ...variant, ...patch } : variant)))
   const setAttribute = (index: number, patch: Partial<ProductAttribute>) => set('attributes', attributes.map((item, i) => (i === index ? { ...item, ...patch } : item)))
+  // Combo Mania: the "combo" search word, and the optional name picture (stored as a hidden fact).
+  const tagList = tagsText.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean)
+  const isComboProduct = tagList.includes(COMBO_TAG)
+  const setCombo = (on: boolean) => setTagsText((on ? Array.from(new Set([...tagList, COMBO_TAG])) : tagList.filter((tag) => tag !== COMBO_TAG)).join(', '))
+  const isNamePicture = (item: ProductAttribute) => item.label.trim().toLowerCase() === NAME_PICTURE_LABEL.toLowerCase()
+  const namePictureValue = attributes.find(isNamePicture)?.value ?? ''
+  const setNamePicture = (url: string) => {
+    const rest = attributes.filter((item) => !isNamePicture(item))
+    set('attributes', url ? [...rest, { label: NAME_PICTURE_LABEL, value: url }] : rest)
+  }
 
   async function save() {
     setBusy('save')
@@ -192,6 +203,17 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
       <section className={section} aria-labelledby="media">
         <h2 id="media" className="mb-3 text-lg font-semibold text-white">Pictures and video</h2>
         <ScalarInput idPrefix="p" field={{ name: 'image_url', label: 'Main picture', type: 'image', folder: 'media' }} value={product.image_url} error={errors.image_url} onChange={(value) => set('image_url', String(value ?? ''))} />
+        <div className="mt-4 rounded-xl border border-[#ecd29f] bg-[#fff8e8] p-4">
+          <label className="flex items-start gap-3 text-[15px] font-semibold text-[#1f1a14]">
+            <input type="checkbox" className="mt-1" checked={isComboProduct} onChange={(event) => setCombo(event.target.checked)} />
+            <span>This is a combo (shows in “Combo Mania”)<span className="mt-0.5 block text-sm font-normal text-[#6b5c4d]">The main picture is shown whole, at its own shape, and the card is wider.</span></span>
+          </label>
+          {isComboProduct && (
+            <div className="mt-3">
+              <ScalarInput idPrefix="p-name-picture" field={{ name: 'name_picture', label: 'Name picture (optional): fancy title artwork shown instead of the plain name', type: 'image', folder: 'media' }} value={namePictureValue} onChange={(value) => setNamePicture(String(value ?? ''))} />
+            </div>
+          )}
+        </div>
         <p className="mb-1 mt-3 text-sm text-white/90">More pictures (optional)</p>
         <ol className="space-y-2">
           {images.map((src, index) => (
@@ -259,7 +281,7 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
         <p className="mb-3 text-xs text-white/45">Shown on the product page. For example: what is inside, how long it lasts, and how to store it.</p>
         <datalist id="attribute-suggestions">{ATTRIBUTE_SUGGESTIONS.map((label) => <option key={label} value={label} />)}</datalist>
         <div className="space-y-2">
-          {attributes.map((item, index) => (
+          {attributes.map((item, index) => isNamePicture(item) ? null : (
             <div key={index} className="grid gap-2 rounded-[2px] border border-white/10 bg-black/30 p-3 sm:grid-cols-[200px_1fr_auto]">
               <div><input aria-label={`Fact ${index + 1} title`} list="attribute-suggestions" className={inputClass} maxLength={40} placeholder="Ingredients" value={item.label} onChange={(event) => setAttribute(index, { label: event.target.value })} /><FieldError message={errors[`attributes.${index}.label`]} /></div>
               <div><textarea aria-label={`Fact ${index + 1} text`} rows={2} className={inputClass} maxLength={500} value={item.value} onChange={(event) => setAttribute(index, { value: event.target.value })} /><FieldError message={errors[`attributes.${index}.value`]} /></div>

@@ -689,3 +689,9 @@ a {
 .site-footer .qms-wordmark{width:176px;height:82px}
 .royal-auth-stage .qms-wordmark{width:190px;height:88px}
 @media(max-width:600px){.site-footer .qms-wordmark{width:150px;height:70px}}
+/* Share menu (WhatsApp / copy link) used on product cards and pages. */
+.qms-share { position: relative; }
+.qms-share-menu { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); min-width: 180px; padding: 6px; border: 2px solid var(--qms-ink); border-radius: 14px; background: #fff; box-shadow: 4px 4px 0 var(--qms-ink); }
+.productCard .qms-share-menu { top: 112px; right: 12px; }
+.qms-share-menu a, .qms-share-menu button { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--qms-ink); font-size: 14px; font-weight: 700; text-align: left; }
+.qms-share-menu a:hover, .qms-share-menu button:hover { background: #fff3d4; }

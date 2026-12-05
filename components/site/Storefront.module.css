@@ -608,3 +608,24 @@
 @media (prefers-reduced-motion: reduce) {
   .home .categoryCard:hover, .storefront .productCard:hover, .recipeCard:hover, .home .editorialCard:hover { transform: none; }
 }
+/* Combo Mania cards: wide card, the whole picture at its own shape, title artwork. */
+.storefront .comboCard, .comboCard { grid-column: span 2; }
+.comboImage { position: relative; display: block; padding: 18px 18px 8px; background: radial-gradient(circle at 50% 40%, #fff6dd, #f7d98f 80%); border-bottom: 2px solid var(--qms-ink); }
+.comboImage img { display: block; transition: transform .3s; }
+.comboImage:hover img { transform: scale(1.02); }
+.comboRibbon { position: absolute; left: 12px; top: 12px; padding: 6px 12px; border: 2px solid var(--qms-ink); border-radius: 999px; background: var(--qms-chilli); color: #fff4e0; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.comboCard .productBadge { left: auto; right: 12px; top: auto; bottom: 12px; }
+.comboTitle { display: block; width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 14px; background: var(--qms-ink); }
+.comboTitle img { display: block; width: auto; max-width: 100%; height: clamp(54px, 6vw, 84px); object-fit: contain; }
+.shareButton { position: absolute; z-index: 4; right: 12px; top: 64px; display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--qms-ink); border-radius: 50%; background: #fffbf3ee; color: var(--qms-ink); box-shadow: 2px 2px 0 var(--qms-ink); }
+.shareButton:hover { background: var(--qms-turmeric); }
+@media (max-width: 1023px) { .storefront .comboCard, .comboCard { grid-column: 1 / -1; } }
+@media (max-width: 639px) { .comboImage { padding: 12px 10px 6px; } .shareButton { width: 40px; height: 40px; top: 60px; right: 10px; } }
+/* Homepage Combo Mania band */
+.comboSection { padding-block: 72px; background: var(--qms-ink); color: #fff4e0; border-bottom: 3px solid var(--qms-ink); }
+.comboSection .sectionHeading h2 { color: #fff4e0; }
+.comboSection .sectionHeading h2 em { color: var(--qms-turmeric); }
+.comboSection .textLink { color: var(--qms-turmeric); }
+.comboSection .productCard { box-shadow: 5px 5px 0 var(--qms-chilli); border-color: #000; }
+.comboSection .comboTitle { background: #2d2118; }
+@media (max-width: 767px) { .comboSection { padding-block: 44px; } }

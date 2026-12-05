@@ -9,6 +9,8 @@ import { useCartNotifications } from '@/lib/cart-notifications'
 import type { Product } from '@/types'
 import { productUseLabel } from '@/lib/shop-discovery'
 import FavoriteButton from './FavoriteButton'
+import ShareButton from './ShareButton'
+import { isCombo, namePicture } from '@/lib/combos'
 import { isSoldOut, quantityInCart as countInCart, variantLabel, variantStock } from '@/lib/stock'
 import styles from './Storefront.module.css'
 
@@ -16,7 +18,9 @@ const weight = (grams: number) => grams >= 1000 ? `${grams / 1000} kg` : `${gram
 const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value)
 const slug = (product: Product) => product.slug || product.name.toLowerCase().trim().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-function ProductCard({ product }: { product: Product }) {
+function ProductCard({ product, comboCategoryIds = [] }: { product: Product; comboCategoryIds?: string[] }) {
+  const combo = isCombo(product, comboCategoryIds)
+  const titleArt = combo ? namePicture(product) : null
   // Start on the first pack size that is in stock.
   const [selectedWeight, setSelectedWeight] = useState((product.variants.find(item => variantStock(product, item) > 0) ?? product.variants[0])?.weight_grams)
   const [feedback, setFeedback] = useState('')
@@ -41,16 +45,26 @@ function ProductCard({ product }: { product: Product }) {
   }
 
   return (
-    <article className={styles.productCard}>
+    <article className={`${styles.productCard} ${combo ? styles.comboCard : ''}`}>
       <FavoriteButton productId={product.id} productName={product.name} className={styles.favoriteButton} />
-      <Link href={href} className={styles.productImage} aria-label={`Explore ${product.name}`}>
-        {product.image_url ? <Image src={product.image_url} alt={product.name} fill sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw" className={styles.packImage} /> : <ShoppingBag size={64} aria-hidden="true" />}
-        {soldOut && <span className={styles.productBadge}>Sold out</span>}
-        <span className={styles.imageHint}>Explore blend ↗</span>
-      </Link>
+      <ShareButton path={href} title={product.name} text={`${product.name} from QMS`} className={styles.shareButton} />
+      {combo ? (
+        <Link href={href} className={styles.comboImage} aria-label={`Explore ${product.name}`}>
+          {/* The whole picture at its own shape: never cropped. */}
+          {product.image_url ? <Image src={product.image_url} alt={product.name} width={0} height={0} sizes="(max-width: 767px) 100vw, 50vw" style={{ width: '100%', height: 'auto' }} /> : <ShoppingBag size={64} aria-hidden="true" />}
+          <span className={styles.comboRibbon}>Combo</span>
+          {soldOut && <span className={styles.productBadge}>Sold out</span>}
+        </Link>
+      ) : (
+        <Link href={href} className={styles.productImage} aria-label={`Explore ${product.name}`}>
+          {product.image_url ? <Image src={product.image_url} alt={product.name} fill sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw" className={styles.packImage} /> : <ShoppingBag size={64} aria-hidden="true" />}
+          {soldOut && <span className={styles.productBadge}>Sold out</span>}
+          <span className={styles.imageHint}>Explore blend ↗</span>
+        </Link>
+      )}
       <div className={styles.productBody}>
-        <p className={styles.eyebrow}>{productUseLabel(product)}</p>
-        <h3><Link href={href}>{product.name}</Link></h3>
+        <p className={styles.eyebrow}>{combo ? 'Combo Mania' : productUseLabel(product)}</p>
+        <h3>{titleArt ? <Link href={href} className={styles.comboTitle}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={titleArt} alt={product.name} /></Link> : <Link href={href}>{product.name}</Link>}</h3>
         <p className={styles.productDescription}>{product.short_description || 'Find your next favourite flavour.'}</p>
         {variant && <fieldset className={styles.weights}>
           <legend className={styles.srOnly}>Choose pack size for {product.name}</legend>
@@ -66,7 +80,7 @@ function ProductCard({ product }: { product: Product }) {
   )
 }
 
-export default function ProductGrid({ products, loading = false }: { products: Product[]; loading?: boolean }) {
+export default function ProductGrid({ products, loading = false, comboCategoryIds = [] }: { products: Product[]; loading?: boolean; comboCategoryIds?: string[] }) {
   if (loading) return <div className={styles.productGrid} aria-busy="true" aria-label="Loading products">{Array.from({ length: 4 }, (_, index) => <div className={styles.skeleton} key={index} />)}</div>
-  return <div className={styles.productGrid}>{products.map(product => <ProductCard key={product.id} product={product} />)}</div>
+  return <div className={styles.productGrid}>{products.map(product => <ProductCard key={product.id} product={product} comboCategoryIds={comboCategoryIds} />)}</div>
 }

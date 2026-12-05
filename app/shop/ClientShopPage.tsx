@@ -9,6 +9,7 @@ import type { Category, Product } from '@/types'
 import { isSoldOut } from '@/lib/stock'
 import { matchesShopFilter, shopFilters, type ShopFilter } from '@/lib/shop-discovery'
 import styles from '@/components/site/Storefront.module.css'
+import { COMBO_CATEGORY_SLUG, isCombo } from '@/lib/combos'
 
 const sorts = ['featured', 'price-low', 'price-high', 'name']
 const startingPrice = (product: Product) => product.variants.length ? Math.min(...product.variants.map(variant => variant.price)) : Infinity
@@ -18,7 +19,11 @@ export default function ClientShopPage({ initialProducts, categories = [] }: { i
   // filters if none are set up.
   const useDbCategories = categories.length > 0
   const topLevel = categories.filter(category => !category.parent_id || !categories.some(parent => parent.id === category.parent_id))
-  const pills: Array<{ value: string; label: string }> = useDbCategories ? [{ value: 'all', label: 'All spices' }, ...topLevel.map(category => ({ value: category.slug, label: category.name }))] : [...shopFilters]
+  const comboCategoryIds = categories.filter(category => category.slug === COMBO_CATEGORY_SLUG).map(category => category.id)
+  const hasCombos = initialProducts.some(product => product.is_active && isCombo(product, comboCategoryIds))
+  const basePills: Array<{ value: string; label: string }> = useDbCategories ? [{ value: 'all', label: 'All spices' }, ...topLevel.map(category => ({ value: category.slug, label: category.name }))] : [...shopFilters]
+  // "Combo Mania" appears as soon as there is a combo product.
+  const pills = hasCombos && !basePills.some(pill => pill.value === COMBO_CATEGORY_SLUG) ? [basePills[0], { value: COMBO_CATEGORY_SLUG, label: 'Combo Mania' }, ...basePills.slice(1)] : basePills
   const descendantIds = (slug: string) => {
     const root = categories.find(category => category.slug === slug)
     if (!root) return new Set<string>()
@@ -29,6 +34,7 @@ export default function ClientShopPage({ initialProducts, categories = [] }: { i
   }
   const matchesCategory = (product: Product, value: string) => {
     if (value === 'all') return true
+    if (value === COMBO_CATEGORY_SLUG) return isCombo(product, comboCategoryIds)
     if (!useDbCategories) return matchesShopFilter(product, value as ShopFilter)
     const ids = descendantIds(value)
     return (product.category_ids ?? []).some(id => ids.has(id))
@@ -45,7 +51,7 @@ export default function ClientShopPage({ initialProducts, categories = [] }: { i
       const params = new URLSearchParams(window.location.search)
       setSearchQuery(params.get('q') || '')
       const category = params.get('category') === 'spice' ? 'pantry' : params.get('category')
-      setSelectedCategory(category && (useDbCategories ? categories.some(item => item.slug === category) : shopFilters.some(item => item.value === category)) ? category : 'all')
+      setSelectedCategory(category && (category === COMBO_CATEGORY_SLUG || (useDbCategories ? categories.some(item => item.slug === category) : shopFilters.some(item => item.value === category))) ? category : 'all')
       setSortBy(sorts.includes(params.get('sort') || '') ? params.get('sort')! : 'featured')
       setInStock(params.get('stock') === 'available')
       setReady(true)
@@ -99,7 +105,7 @@ export default function ClientShopPage({ initialProducts, categories = [] }: { i
         <div className={styles.filterRow}><div className={styles.categoryPills} role="group" aria-label="Shop by dish">{pills.map(category => <button type="button" key={category.value} aria-pressed={selectedCategory === category.value || descendantIds(category.value).has(categories.find(item => item.slug === selectedCategory)?.id ?? '')} onClick={() => setSelectedCategory(category.value)}>{category.label}</button>)}</div><label className={styles.stockToggle}><input type="checkbox" checked={inStock} onChange={event => setInStock(event.target.checked)} /> In stock only</label></div>
         {useDbCategories && (() => { const parent = categories.find(item => item.slug === selectedCategory); const root = parent?.parent_id ? categories.find(item => item.id === parent.parent_id) : parent; const children = root ? categories.filter(item => item.parent_id === root.id) : []; return children.length ? <div className={styles.categoryPills} role="group" aria-label={`Types of ${root!.name}`} style={{ marginTop: 12 }}><button type="button" aria-pressed={selectedCategory === root!.slug} onClick={() => setSelectedCategory(root!.slug)}>All {root!.name.toLowerCase()}</button>{children.map(child => <button type="button" key={child.id} aria-pressed={selectedCategory === child.slug} onClick={() => setSelectedCategory(child.slug)}>{child.name}</button>)}</div> : null })()}
         <div className={styles.results}><p role="status">{filtered.length} {filtered.length === 1 ? 'blend' : 'blends'} to explore</p>{hasFilters && <button type="button" onClick={reset}>Clear filters <X size={14} aria-hidden="true" /></button>}</div>
-        {filtered.length ? <ProductGrid products={filtered} /> : <div className={styles.empty}><Search size={32} aria-hidden="true" /><h2>No blends found.</h2><p>Try another spice name or clear your filters to explore the collection.</p><button type="button" onClick={reset} className={styles.primaryButton}>View all spices</button></div>}
+        {filtered.length ? <ProductGrid products={filtered} comboCategoryIds={comboCategoryIds} /> : <div className={styles.empty}><Search size={32} aria-hidden="true" /><h2>No blends found.</h2><p>Try another spice name or clear your filters to explore the collection.</p><button type="button" onClick={reset} className={styles.primaryButton}>View all spices</button></div>}
         <div className={styles.helpStrip}><div><p className={styles.eyebrow}>Good food starts with a conversation</p><h2>Need a hand choosing?</h2></div><Link href="/contact" className={styles.outlineButton}>Talk to our team <ArrowUpRight size={17} /></Link></div>
       </div>
     </section>

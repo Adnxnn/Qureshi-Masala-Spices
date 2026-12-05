@@ -10,6 +10,8 @@ import { useCartNotifications } from '@/lib/cart-notifications'
 import type { Product } from '@/types'
 import { productUseLabel } from '@/lib/shop-discovery'
 import FavoriteButton from './FavoriteButton'
+import ShareButton from './ShareButton'
+import { isCombo, namePicture, visibleAttributes } from '@/lib/combos'
 import ProductMedia, { ProductThumbnails } from './ProductMedia'
 import { isSoldOut, quantityInCart, variantLabel, variantStock } from '@/lib/stock'
 import styles from './ProductDetail.module.css'
@@ -24,7 +26,9 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
   const [quantity, setQuantity] = useState(1)
   const [mediaIndex, setMediaIndex] = useState(0)
   const gallery = [product.image_url, ...(product.images ?? [])].filter(Boolean)
-  const attributes = (product.attributes ?? []).filter(item => item.label?.trim() && item.value?.trim())
+  const attributes = visibleAttributes(product).filter(item => item.label?.trim() && item.value?.trim())
+  const combo = isCombo(product)
+  const titleArt = combo ? namePicture(product) : null
   const [hydrated, setHydrated] = useState(false)
   const [feedback, setFeedback] = useState('')
   const items = useCart(state => state.items)
@@ -55,18 +59,21 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
       <Link href="/shop" className={styles.back}><ArrowLeft size={16} /> Back to all spices</Link>
       <div className={styles.layout}>
         <div className={styles.mediaColumn}>
-        <div className={styles.gallery}>
+        <div className={`${styles.gallery} ${combo ? styles.comboGallery : ''}`}>
           <div className={styles.halo} aria-hidden="true" />
           <FavoriteButton productId={product.id} productName={product.name} className={styles.favoriteButton} />
-          {gallery.length ? <Image key={gallery[mediaIndex]} src={gallery[mediaIndex] ?? gallery[0]} alt={`${product.name}, photo ${mediaIndex + 1}`} fill priority sizes="(max-width: 767px) 90vw, 45vw" className={styles.pack} /> : <ShoppingBag size={72} aria-label="Product image unavailable" />}
+          {gallery.length ? (combo ? <Image key={gallery[mediaIndex]} src={gallery[mediaIndex] ?? gallery[0]} alt={`${product.name}, photo ${mediaIndex + 1}`} width={0} height={0} priority sizes="(max-width: 767px) 92vw, 52vw" style={{ width: '100%', height: 'auto' }} className={styles.comboPack} /> : <Image key={gallery[mediaIndex]} src={gallery[mediaIndex] ?? gallery[0]} alt={`${product.name}, photo ${mediaIndex + 1}`} fill priority sizes="(max-width: 767px) 90vw, 45vw" className={styles.pack} /> ) : <ShoppingBag size={72} aria-label="Product image unavailable" />}
           <span className={styles.galleryLabel}>QMS</span>
         </div>
         <ProductThumbnails images={gallery} selected={mediaIndex} onSelect={setMediaIndex} name={product.name} />
         <ProductMedia videoUrl={product.video_url} name={product.name} />
         </div>
         <div className={styles.details}>
-          <p className={styles.eyebrow}>{productUseLabel(product)}</p>
-          <h1>{product.name}</h1>
+          <p className={styles.eyebrow}>{combo ? 'Combo Mania' : productUseLabel(product)}</p>
+          <div className={styles.titleRow}>
+            <h1>{titleArt ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={titleArt} alt={product.name} className={styles.titleArt} /></> : product.name}</h1>
+            <ShareButton path={`/product/${product.slug}`} title={product.name} text={`${product.name} from QMS`} className={styles.shareButton} label="Share" showLabel />
+          </div>
           <p className={styles.description}>{product.description}</p>
           <div className={styles.atGlance} aria-label="Product overview"><span>Made for <strong>{product.short_description || product.name}</strong></span><span>Pack choices <strong>{product.variants.map(item => variantLabel(item)).join(' · ')}</strong></span></div>
           <div className={styles.price}><strong>{variant ? money(variant.price) : 'Unavailable'}</strong>{variant && variant.original_price > variant.price && <del>{money(variant.original_price)}</del>}</div>

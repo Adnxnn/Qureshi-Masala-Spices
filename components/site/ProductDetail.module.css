@@ -203,3 +203,14 @@
 .page.page :global(.royal-button-secondary):hover:not(:disabled) { background: var(--qms-turmeric); color: var(--qms-ink); }
 .page.page button:disabled { opacity: .5; }
 .feedback:empty { min-height: 8px; margin-block: 4px; }
+/* Combo product page: picture at its own shape, title artwork, share button. */
+.comboGallery { aspect-ratio: auto; max-height: none; display: block; padding: 28px 22px 40px; }
+.comboGallery .halo { display: none; }
+.comboPack { display: block; position: relative; z-index: 1; filter: drop-shadow(6px 10px 0 #22170f30); }
+.titleRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.titleRow h1 { margin-bottom: 0; }
+.titleArt { display: block; width: auto; max-width: 100%; height: clamp(76px, 8vw, 120px); object-fit: contain; padding: 10px 16px; border-radius: 18px; background: var(--qms-ink); box-shadow: 4px 4px 0 var(--qms-chilli); }
+.shareButton { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 2px solid var(--qms-ink); border-radius: 999px; background: #fff; color: var(--qms-ink); font-size: 14px; font-weight: 800; box-shadow: 2px 2px 0 var(--qms-ink); }
+.shareButton:hover { background: var(--qms-turmeric); }
+@media (min-width: 768px) { .comboGallery { max-height: none; } }
+@media (max-width: 767px) { .comboGallery { padding: 18px 12px 34px; } .titleArt { height: 72px; } .titleRow { flex-wrap: wrap; } }

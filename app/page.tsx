@@ -19,6 +19,7 @@ import type { HomepageSectionId } from '@/lib/config-registry'
 import { getPublishedReviews } from '@/lib/reviews'
 import { isBestSeller } from '@/lib/product-utils'
 import { isSoldOut } from '@/lib/stock'
+import { isCombo } from '@/lib/combos'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,8 +36,9 @@ export default async function HomePage() {
   const [products, recipes, settings, reviews] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings(), getPublishedReviews()])
   const { features, homepage_layout: layout, banners } = await getSiteConfigs()
   const available = products.filter(product => !isSoldOut(product))
-  const bestsellers = available.filter(isBestSeller)
-  const selection = (bestsellers.length > 0 ? bestsellers : available).slice(0, 4)
+  const combos = available.filter(product => isCombo(product))
+  const bestsellers = available.filter(product => isBestSeller(product) && !isCombo(product))
+  const selection = (bestsellers.length > 0 ? bestsellers : available.filter(product => !isCombo(product))).slice(0, 4)
   const deal = getActiveDeal(settings)
   const dealProduct = deal ? available.find(product => product.id === deal.productId) : undefined
   const prepaid = settings.online_payments_enabled
@@ -89,12 +91,20 @@ export default async function HomePage() {
       </div>
     </section>
     </>,
-    bestsellers: selection.length > 0 ? <section className={styles.selectionSection}>
+    bestsellers: <>
+    {combos.length > 0 && <section className={styles.comboSection} aria-labelledby="combo-title">
+      <div className={styles.container}>
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Combo Mania</p><h2 id="combo-title">More masalas,<br /><em>one happy price.</em></h2></div><Link href="/shop?category=combo-mania" className={styles.textLink}>See all combos <ArrowUpRight size={18} /></Link></div>
+        <ProductGrid products={combos.slice(0, 4)} />
+      </div>
+    </section>}
+    {selection.length > 0 ? <section className={styles.selectionSection}>
       <div className={styles.container}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{bestsellers.length > 0 ? 'Bestsellers' : 'Meet your next kitchen staple'}</p><h2>{bestsellers.length > 0 ? <>Tried once,<br /><em>reordered forever.</em></> : <>Ready for <em>your table.</em></>}</h2></div><Link href="/shop" className={styles.textLink}>Shop the full collection <ArrowUpRight size={18} /></Link></div>
         <ProductGrid products={selection} />
       </div>
-    </section> : null,
+    </section> : null}
+    </>,
     banners_middle: <BannerSlot banners={banners.items} placement="home_middle" />,
     spice_to_supper: <SpiceToSupper pairs={supperPairs} />,
     process: <HomeProcess steps={settings.process_steps} />,
