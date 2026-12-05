@@ -3,17 +3,51 @@ import { Toaster } from 'react-hot-toast'
 import './globals.css'
 import ClientLayout from './client-layout'
 import { getSiteConfigs } from '@/lib/site-config-server'
+import { BRAND_DESCRIPTION, BRAND_NAME, BRAND_SHORT, BRAND_TAGLINE, SITE_URL } from '@/lib/brand'
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.qmsfoods.in'),
-  title: { default: "QMS — Pure Flavour. Endless Taste.", template: "%s | QMS" },
-  description: 'Small-batch masalas crafted in Bangalore. 100% natural, zero preservatives, bold flavours.',
-  keywords: ['masala', 'spices', 'biryani masala', 'kebab masala', 'fish fry masala', 'Bangalore'],
+  metadataBase: new URL(SITE_URL),
+  applicationName: BRAND_NAME,
+  title: { default: `${BRAND_NAME} | Masalas & Spices Online`, template: `%s | ${BRAND_NAME}` },
+  description: BRAND_DESCRIPTION,
+  keywords: ["Qureshi's Masala & Spices", 'Qureshis masala', 'QMS foods', 'qmsfoods', 'masala', 'spices', 'biryani masala', 'chicken masala', 'kebab masala', 'fish fry masala', 'Karnataka'],
+  alternates: { canonical: '/' },
   openGraph: {
-    title: "QMS",
-    description: 'Pure Flavour. Endless Taste.',
+    siteName: BRAND_NAME,
+    title: BRAND_NAME,
+    description: BRAND_DESCRIPTION,
+    url: SITE_URL,
     type: 'website',
+    locale: 'en_IN',
+    images: [{ url: '/images/qms-logo-tradition.png', width: 720, height: 335, alt: BRAND_NAME }],
   },
+  twitter: { card: 'summary_large_image', title: BRAND_NAME, description: BRAND_DESCRIPTION, images: ['/images/qms-logo-tradition.png'] },
+}
+
+// Tells Google the site name and logo to show in search results.
+const STRUCTURED_DATA = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_URL}/#website`,
+      name: BRAND_NAME,
+      alternateName: [BRAND_SHORT, 'QMS Foods', 'qmsfoods.in'],
+      url: `${SITE_URL}/`,
+      publisher: { '@id': `${SITE_URL}/#organization` },
+      potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/shop?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+    },
+    {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
+      name: BRAND_NAME,
+      alternateName: [BRAND_SHORT, 'QMS Foods'],
+      url: `${SITE_URL}/`,
+      logo: `${SITE_URL}/images/qms-logo-tradition.png`,
+      slogan: BRAND_TAGLINE,
+      sameAs: ['https://www.instagram.com/qureshis_masala'],
+    },
+  ],
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -21,6 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className="bg-black">
       <body className="bg-black text-cream antialiased">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }} />
         <ClientLayout siteConfig={siteConfig} preview={preview}>{children}</ClientLayout>
         <Toaster
           position="top-center"
