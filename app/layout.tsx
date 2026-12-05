@@ -3,14 +3,14 @@ import { Toaster } from 'react-hot-toast'
 import './globals.css'
 import ClientLayout from './client-layout'
 import { getSiteConfigs } from '@/lib/site-config-server'
-import { BRAND_DESCRIPTION, BRAND_NAME, BRAND_SHORT, BRAND_TAGLINE, SITE_URL } from '@/lib/brand'
+import { BRAND_DESCRIPTION, BRAND_NAME, BRAND_TAGLINE, SITE_URL } from '@/lib/brand'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: BRAND_NAME,
   title: { default: `${BRAND_NAME} | Masalas & Spices Online`, template: `%s | ${BRAND_NAME}` },
   description: BRAND_DESCRIPTION,
-  keywords: ["Qureshi's Masala & Spices", 'Qureshis masala', 'QMS foods', 'qmsfoods', 'masala', 'spices', 'biryani masala', 'chicken masala', 'kebab masala', 'fish fry masala', 'Karnataka'],
+  keywords: ['QMS', 'QMS masala', 'QMS spices', 'QMS foods', 'qmsfoods', 'masala', 'spices', 'biryani masala', 'chicken masala', 'kebab masala', 'fish fry masala', 'Karnataka'],
   alternates: { canonical: '/' },
   openGraph: {
     siteName: BRAND_NAME,
@@ -32,7 +32,7 @@ const STRUCTURED_DATA = {
       '@type': 'WebSite',
       '@id': `${SITE_URL}/#website`,
       name: BRAND_NAME,
-      alternateName: [BRAND_SHORT, 'QMS Foods', 'qmsfoods.in'],
+      alternateName: ['QMS Foods', 'qmsfoods.in'],
       url: `${SITE_URL}/`,
       publisher: { '@id': `${SITE_URL}/#organization` },
       potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/shop?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
@@ -41,7 +41,7 @@ const STRUCTURED_DATA = {
       '@type': 'Organization',
       '@id': `${SITE_URL}/#organization`,
       name: BRAND_NAME,
-      alternateName: [BRAND_SHORT, 'QMS Foods'],
+      alternateName: ['QMS Foods'],
       url: `${SITE_URL}/`,
       logo: `${SITE_URL}/images/qms-logo-tradition.png`,
       slogan: BRAND_TAGLINE,

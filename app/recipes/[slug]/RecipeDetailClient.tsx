@@ -15,7 +15,7 @@ export default function RecipeDetailClient({ recipe, allRecipes }: { recipe: Rec
   return <main className={styles.page}><div className={styles.container}>
     <Link href="/recipes" className={styles.back}><ArrowLeft size={16} /> All recipes</Link>
     <header className={styles.detailHero}>
-      <div className={styles.detailPhoto}>{recipe.thumbnail_url ? <Image src={recipe.thumbnail_url} alt={recipe.name} fill priority sizes="(max-width: 900px) 100vw, 55vw" /> : <Utensils size={70} aria-hidden="true" />}<span>QURESHI&apos;S / THE KITCHEN EDIT</span></div>
+      <div className={styles.detailPhoto}>{recipe.thumbnail_url ? <Image src={recipe.thumbnail_url} alt={recipe.name} fill priority sizes="(max-width: 900px) 100vw, 55vw" /> : <Utensils size={70} aria-hidden="true" />}<span>QMS / THE KITCHEN EDIT</span></div>
       <div><p className={styles.eyebrow}>{recipe.cuisine_or_category || 'FROM OUR KITCHEN'}</p><h1>{recipe.name}</h1><p>{recipe.short_description}</p><div className={styles.facts}>{recipe.preparation_time && <span><Clock3 size={16} /> {recipe.preparation_time} min prep</span>}{recipe.cooking_time && <span><Clock3 size={16} /> {recipe.cooking_time} min cook</span>}{recipe.servings && <span><Users size={16} /> Serves {recipe.servings}</span>}<span>{recipe.difficulty}</span>{recipe.is_vegetarian && <span>Vegetarian</span>}</div><div className={styles.detailActions}><a href="#method">Start cooking <ArrowUpRight size={17} /></a>{firstProduct && <Link href={`/product/${firstProduct.slug}`}>Meet the masala <ArrowUpRight size={17} /></Link>}</div></div>
     </header>
     <div className={styles.cookLayout}>

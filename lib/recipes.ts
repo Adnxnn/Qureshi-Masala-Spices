@@ -30,7 +30,7 @@ export const RECIPES: Recipe[] = [
     relatedMasalaId: '1',
     ingredients: [
       '500g chicken, cut into cubes',
-      '2 tbsp Qureshi\'s Chicken Kabab Masala',
+      '2 tbsp QMS Chicken Kabab Masala',
       '1 cup yogurt',
       '2 onions, sliced',
       '3 green chilies, chopped',
@@ -40,7 +40,7 @@ export const RECIPES: Recipe[] = [
       'Oil for grilling'
     ],
     instructions: [
-      'In a large bowl, mix yogurt, ginger-garlic paste, lemon juice, and Qureshi\'s Chicken Kabab Masala.',
+      'In a large bowl, mix yogurt, ginger-garlic paste, lemon juice, and QMS Chicken Kabab Masala.',
       'Add chicken cubes and mix well. Marinate for at least 2 hours or overnight.',
       'Preheat grill or pan to medium-high heat.',
       'Grill chicken pieces until cooked through and slightly charred, turning occasionally.',
@@ -66,7 +66,7 @@ export const RECIPES: Recipe[] = [
     relatedMasalaId: '7',
     ingredients: [
       '1 kg chicken, cut into pieces',
-      '3 tbsp Qureshi\'s Biryani Masala',
+      '3 tbsp QMS Biryani Masala',
       '2 cups basmati rice, soaked',
       '3 onions, thinly sliced',
       '4 green chilies, slit',
@@ -80,7 +80,7 @@ export const RECIPES: Recipe[] = [
     instructions: [
       'Cook basmati rice until 70% done. Drain and set aside.',
       'Fry onions until golden brown. Reserve some for garnish.',
-      'Marinate chicken with yogurt, ginger-garlic paste, Qureshi\'s Biryani Masala, fried onions, mint, and coriander for 1 hour.',
+      'Marinate chicken with yogurt, ginger-garlic paste, QMS Biryani Masala, fried onions, mint, and coriander for 1 hour.',
       'Heat ghee in a heavy-bottomed pot. Add marinated chicken and cook for 10 minutes.',
       'Layer with partially cooked rice. Drizzle saffron milk, add remaining fried onions.',
       'Cover and cook on low heat (dum) for 20-25 minutes.',
@@ -106,7 +106,7 @@ export const RECIPES: Recipe[] = [
     relatedMasalaId: '8',
     ingredients: [
       '500g fish fillets',
-      '2 tbsp Qureshi\'s Fish Fry Masala',
+      '2 tbsp QMS Fish Fry Masala',
       '1 tbsp ginger-garlic paste',
       '2 tbsp lemon juice',
       '2 tbsp rice flour',
@@ -116,7 +116,7 @@ export const RECIPES: Recipe[] = [
     ],
     instructions: [
       'Clean and pat dry fish fillets.',
-      'In a bowl, mix Qureshi\'s Fish Fry Masala, ginger-garlic paste, and lemon juice.',
+      'In a bowl, mix QMS Fish Fry Masala, ginger-garlic paste, and lemon juice.',
       'Coat fish pieces with the marinade. Let it rest for 15 minutes.',
       'Mix rice flour and corn flour. Coat each fish piece with this mixture.',
       'Heat oil in a pan and fry fish until golden and crispy on both sides.',
@@ -142,7 +142,7 @@ export const RECIPES: Recipe[] = [
     relatedMasalaId: '4',
     ingredients: [
       '1 kg mutton, cut into pieces',
-      '3 tbsp Qureshi\'s Mutton Masala',
+      '3 tbsp QMS Mutton Masala',
       '2 onions, finely chopped',
       '3 tomatoes, pureed',
       '2 tbsp ginger-garlic paste',
@@ -156,7 +156,7 @@ export const RECIPES: Recipe[] = [
       'Add ginger-garlic paste and sauté for 2 minutes.',
       'Add mutton pieces and brown them well.',
       'Add tomato puree and cook until oil separates.',
-      'Add Qureshi\'s Mutton Masala and yogurt. Mix well.',
+      'Add QMS Mutton Masala and yogurt. Mix well.',
       'Add salt and 2 cups of water. Pressure cook for 20-25 minutes.',
       'Garnish with fresh coriander and serve hot with rice or roti.'
     ],

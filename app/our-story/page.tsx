@@ -20,7 +20,7 @@ const steps = [
   ['Packaging', 'Our blends are packed to protect their freshness and aroma on the way to your kitchen.'],
 ]
 export default function OurStoryPage() {
-  return <div className={`${styles.page} ${styles.filmPage}`}><EditorialFilm src="/images/Qureshi_s_Masala_Spices_Ou.mp4" label="QMS story film" /><div className={styles.container}>
+  return <div className={`${styles.page} ${styles.filmPage}`}><EditorialFilm src="/images/qms-story-film.mp4" label="QMS story film" /><div className={styles.container}>
     <header className={styles.hero}>
       <div><p className={styles.eyebrow}>Our story</p><h1>More than masala.<br /><em>A tradition shared.</em></h1><p>Familiar aromas. Recipes passed around the family. The joy of sitting down to a meal together. This is where our story begins.</p><div className={styles.actions}><Link href="/shop" className="royal-button">Explore our spices</Link><Link href="/our-heritage" className="royal-button-secondary">Our heritage</Link></div></div>
     </header>

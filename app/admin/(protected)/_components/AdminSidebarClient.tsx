@@ -157,7 +157,7 @@ export default function AdminSidebarClient({
         <div className="flex min-h-16 items-center justify-between border-b border-white/10 px-4 md:min-h-0 md:p-6">
           <div>
             <div className="font-display text-3xl leading-none text-cream">
-              QURESHI&apos;S
+              QMS
             </div>
 
             <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.2em] text-gold">

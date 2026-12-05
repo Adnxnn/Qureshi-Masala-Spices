@@ -13,7 +13,7 @@ const FAQ_DATA: FAQItem[] = [
   {
     category: 'Products',
     question: 'Are your spices 100% natural?',
-    answer: 'Yes! All Qureshi\'s Masala & Spices products are made with 100% natural ingredients with no artificial colors, preservatives, or additives.'
+    answer: 'Yes! All QMS products are made with 100% natural ingredients with no artificial colors, preservatives, or additives.'
   },
   {
     category: 'Products',
@@ -63,7 +63,7 @@ const FAQ_DATA: FAQItem[] = [
   {
     category: 'Recipes',
     question: 'Do you provide recipes with your products?',
-    answer: 'Yes! We have a dedicated Recipes section on our website where you can find authentic recipes using Qureshi\'s Masala & Spices.'
+    answer: 'Yes! We have a dedicated Recipes section on our website where you can find authentic recipes using QMS masalas.'
   },
   {
     category: 'General Questions',

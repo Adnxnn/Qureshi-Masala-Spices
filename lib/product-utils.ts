@@ -48,7 +48,7 @@ export type SortOption =
   | 'price-desc'
 
 export const SHOP_CATEGORIES: { value: ShopCategory; label: string; description: string }[] = [
-  { value: 'all', label: 'All Products', description: 'Browse the full Qureshi\'s range' },
+  { value: 'all', label: 'All Products', description: 'Browse the full QMS range' },
   { value: 'chicken-masalas', label: 'Chicken Masalas', description: 'Masalas for chicken dishes' },
   { value: 'mutton-masalas', label: 'Mutton Masalas', description: 'Rich blends for mutton' },
   { value: 'kebab-grill', label: 'Kebab & Grill', description: 'Grill, kebab and barbecue' },

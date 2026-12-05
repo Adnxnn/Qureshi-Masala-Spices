@@ -309,7 +309,7 @@ export const CONFIG_GROUPS = [
       { name: 'footer_note', label: 'Thank-you note', type: 'text', maxLength: 200 },
     ],
     defaults: {
-      legal_name: "Qureshi's Masala & Spices",
+      legal_name: 'QMS',
       address: 'Kodagu, Karnataka',
       gstin: '',
       fssai: '',
