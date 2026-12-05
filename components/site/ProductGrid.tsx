@@ -57,7 +57,7 @@ function ProductCard({ product, comboCategoryIds = [] }: { product: Product; com
           {/* The whole picture at its own shape: never cropped. */}
           {product.image_url ? <Image src={product.image_url} alt={product.name} width={0} height={0} sizes="(max-width: 767px) 100vw, 50vw" style={{ width: '100%', height: 'auto' }} /> : <ShoppingBag size={64} aria-hidden="true" />}
           <span className={styles.comboRibbon}>Combo</span>
-          {soldOut && <span className={styles.productBadge}>Sold out</span>}
+          {soldOut && !priceSoon && <span className={styles.productBadge}>Sold out</span>}
         </Link>
       ) : (
         <Link href={href} className={styles.productImage} aria-label={`Explore ${product.name}`}>
