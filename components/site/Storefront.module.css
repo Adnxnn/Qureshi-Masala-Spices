@@ -451,3 +451,160 @@
 .favoriteButton[aria-pressed=true]{background:#a4523c;border-color:#a4523c;color:#fff}
 .favoriteButton:focus-visible{outline:2px solid #344934;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.favoriteButton{transition:none}.favoriteButton:hover{transform:none}}
+
+/* ==========================================================================
+   Design v2 ("bold heritage"). Tokens live in app/globals.css (--qms-*).
+   Chunky Fraunces headlines, ink outlines, hard sticker shadows,
+   chilli + turmeric accents, colour-blocked tiles.
+   ========================================================================== */
+.storefront { background: var(--qms-paper); color: var(--qms-ink); }
+.storefront em { color: var(--qms-chilli); font-style: italic; }
+.storefront .eyebrow { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 6px 12px; border: 2px solid var(--qms-ink); border-radius: 999px; background: var(--qms-turmeric); color: var(--qms-ink); font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.storefront .sectionHeading h2, .storefront .storyCopy h2, .storefront .howToOrder h2, .storefront .closingIntro h2, .storefront .title { font-family: var(--font-display); font-weight: 800; letter-spacing: -.035em; line-height: 1.02; font-size: clamp(36px, 4.6vw, 64px); }
+.storefront .sectionHeading > p, .storefront .closingIntro > p:last-child { color: #5d4a3b; font-size: 15px; }
+
+/* Buttons: chilli with an ink outline that presses down on click. */
+.storefront .primaryButton, .storefront .orderCta, .home .hero .primaryButton, .home .howToOrder .orderCta { background: var(--qms-chilli); color: #fff4e0; border: 2px solid var(--qms-ink); border-radius: 12px; box-shadow: var(--qms-sticker); font-weight: 800; font-size: 15px; transition: transform .15s, box-shadow .15s, background .15s; }
+.storefront .primaryButton:hover, .storefront .orderCta:hover, .home .hero .primaryButton:hover, .home .howToOrder .orderCta:hover { background: var(--qms-chilli-dark); transform: translate(-2px, -2px); box-shadow: var(--qms-sticker-lg); }
+.storefront .primaryButton:active, .storefront .orderCta:active, .home .hero .primaryButton:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--qms-ink); }
+.storefront .outlineButton { border: 2px solid currentColor; border-radius: 12px; font-weight: 700; }
+.storefront .textLink { font-weight: 700; color: var(--qms-chilli); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.storefront .textLink:hover { color: var(--qms-chilli-dark); }
+
+/* Hero */
+.home .hero { background: radial-gradient(circle at 12% 18%, #fff 0, var(--qms-paper) 38%, var(--qms-paper-2) 100%); color: var(--qms-ink); border-bottom: 3px solid var(--qms-ink); }
+.home .hero h1 { font-weight: 800; letter-spacing: -.045em; line-height: .98; font-size: clamp(46px, 5.6vw, 86px); }
+.home .hero h1 em { color: var(--qms-chilli); }
+.home .heroCopy > .eyebrow { color: var(--qms-ink); }
+.home .heroCopy > .eyebrow .smallRule { display: none; }
+.home .heroDescription { color: #5d4a3b; font-size: 18px; }
+.home .hero .textLink { color: var(--qms-ink); }
+.home .discover { color: #6d5848; }
+.home .heroArt { background: radial-gradient(circle at 50% 46%, #ffd27a 0, var(--qms-turmeric) 38%, #e08a24 100%); border-left: 3px solid var(--qms-ink); }
+.home .heroHalo { border: 3px dashed #22170f40; }
+.home .heroHalo::after { border-color: #22170f26; }
+.home .heroStamp { background: var(--qms-chilli); color: #fff4e0; border: 3px solid var(--qms-ink); box-shadow: var(--qms-sticker); }
+.home .heroVertical { color: var(--qms-ink); font-weight: 700; }
+.home .heroCaption { color: var(--qms-ink); border-color: #22170f40; font-weight: 600; }
+.home .heroCaption a { border: 2px solid var(--qms-ink); background: #fff4e0; }
+
+/* Marquee trust strip */
+.marquee { overflow: hidden; background: var(--qms-chilli); color: #fff4e0; border-bottom: 3px solid var(--qms-ink); }
+.marqueeTrack { display: flex; width: max-content; animation: qms-marquee 38s linear infinite; }
+.marqueeTrack > span { display: inline-flex; align-items: center; gap: 14px; padding: 16px 22px; font: 700 clamp(17px, 1.7vw, 24px)/1 var(--font-display); white-space: nowrap; }
+.marqueeTrack svg { color: var(--qms-turmeric); flex: none; }
+.marquee:hover .marqueeTrack { animation-play-state: paused; }
+@keyframes qms-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .marqueeTrack { animation: none; flex-wrap: wrap; justify-content: center; width: auto; } }
+
+/* Sections */
+.home .section, .storefront .section { background: var(--qms-paper); color: var(--qms-ink); }
+.home .selectionSection { background: var(--qms-blush); border-block: 3px solid var(--qms-ink); }
+.recipeSection, .home .recipeSection { background: var(--qms-paper); }
+.home .closingSection { background: var(--qms-paper-2); }
+
+/* Category tiles: colour blocks with the pack popping out. */
+.home .categoryCard { min-height: 340px; border: 2px solid var(--qms-ink); border-radius: 22px; box-shadow: var(--qms-sticker); padding: 22px; }
+.home .categoryCard:hover { transform: translate(-3px, -3px); box-shadow: 7px 7px 0 var(--qms-ink); }
+.home .categoryCard h3 { font-weight: 800; font-size: 25px; letter-spacing: -.02em; }
+.home .categoryCard p, .home .categoryNumber { font-weight: 600; }
+.home .categoryCard .categoryArrow { display: grid; place-items: center; width: 34px; height: 34px; padding: 6px; border: 2px solid currentColor; border-radius: 50%; }
+.home .categoryImage img { filter: drop-shadow(6px 10px 0 #22170f33); }
+.home .tone0 { background: var(--qms-turmeric); color: var(--qms-ink); }
+.home .tone1 { background: var(--qms-chilli); color: #fff4e0; }
+.home .tone2 { background: var(--qms-leaf); color: #f3f6ea; }
+.home .tone3 { background: var(--qms-maroon); color: #fbe6d4; }
+.home .tone0 p, .home .tone0 .categoryNumber, .home .tone0 .categoryArrow { color: var(--qms-ink); }
+.home .tone1 p, .home .tone1 .categoryNumber, .home .tone1 .categoryArrow, .home .tone2 p, .home .tone2 .categoryNumber, .home .tone2 .categoryArrow, .home .tone3 p, .home .tone3 .categoryNumber, .home .tone3 .categoryArrow { color: inherit; opacity: .92; }
+
+/* Product cards (home + shop + favourites) */
+.storefront .productCard, .home .selectionSection .productCard { background: #fffdf8; border: 2px solid var(--qms-ink); border-radius: 18px; box-shadow: var(--qms-sticker); transition: transform .18s, box-shadow .18s; }
+.storefront .productCard:hover, .home .selectionSection .productCard:hover { transform: translate(-3px, -3px); box-shadow: 7px 7px 0 var(--qms-ink); }
+.storefront .productImage, .home .selectionSection .productImage { border-bottom: 2px solid var(--qms-ink); background: radial-gradient(circle at 50% 45%, #fff6dd, #f7d98f 75%); }
+.productGrid > :nth-child(4n+2) .productImage, .home .selectionSection .productGrid > :nth-child(4n+2) .productImage { background: radial-gradient(circle at 50% 45%, #fff0e6, #f6b79a 75%); }
+.productGrid > :nth-child(4n+3) .productImage, .home .selectionSection .productGrid > :nth-child(4n+3) .productImage { background: radial-gradient(circle at 50% 45%, #f6faee, #c6d8ad 75%); }
+.productGrid > :nth-child(4n+4) .productImage, .home .selectionSection .productGrid > :nth-child(4n+4) .productImage { background: radial-gradient(circle at 50% 45%, #fff3ea, #eec1b4 75%); }
+.storefront .packImage { filter: drop-shadow(5px 9px 0 #22170f2e); }
+.storefront .productBadge { top: 12px; left: 12px; border: 2px solid var(--qms-ink); border-radius: 999px; background: var(--qms-chilli); color: #fff4e0; font-weight: 800; letter-spacing: .02em; }
+.storefront .imageHint { color: var(--qms-ink); font-weight: 600; }
+.storefront .productBody h3 { font-family: var(--font-display); font-weight: 700; font-size: 21px; letter-spacing: -.015em; }
+.storefront .productBody h3 a:hover { color: var(--qms-chilli); }
+.storefront .productBody .eyebrow { padding: 0; border: 0; background: none; color: var(--qms-chilli); font-size: 11px; }
+.storefront .productDescription { color: #5d4a3b; }
+.storefront .weights button { border: 2px solid #22170f33; border-radius: 999px; color: var(--qms-ink); font-weight: 600; }
+.storefront .weights button[aria-pressed='true'] { background: var(--qms-ink); border-color: var(--qms-ink); color: var(--qms-turmeric); }
+.storefront .productBottom { border-top: 2px dashed #22170f2e; }
+.storefront .price { font-size: 20px; font-weight: 800; }
+.storefront .oldPrice { color: #8a7563; }
+.storefront .addButton { background: var(--qms-chilli); color: #fff4e0; border: 2px solid var(--qms-ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--qms-ink); font-size: 14px; font-weight: 800; transition: transform .12s, box-shadow .12s; }
+.storefront .addButton:hover { background: var(--qms-chilli-dark); }
+.storefront .addButton:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--qms-ink); }
+.storefront .addButton:disabled { background: #eee4d3; color: #7b6a5a; box-shadow: none; }
+.storefront .favoriteButton { border: 2px solid var(--qms-ink); box-shadow: 2px 2px 0 var(--qms-ink); color: var(--qms-ink); }
+.storefront .favoriteButton[aria-pressed=true] { background: var(--qms-chilli); border-color: var(--qms-ink); }
+
+/* Story block: maroon panel next to the film. */
+.home .storySection { border-block: 3px solid var(--qms-ink); }
+.home .storyCopy { background: var(--qms-maroon); color: #fbe6d4; }
+.home .storyCopy .eyebrow { color: var(--qms-ink); }
+.home .storyCopy h2 em { color: var(--qms-turmeric); }
+.home .storyCopy > p:not(.eyebrow) { color: #f4d9c6; }
+.home .storyCopy .outlineButton { color: var(--qms-ink); background: var(--qms-turmeric); border-color: var(--qms-ink); box-shadow: 4px 4px 0 #000; }
+
+/* Recipes */
+.recipeCard, .home .recipeCard { border: 2px solid var(--qms-ink); border-radius: 18px; box-shadow: var(--qms-sticker); }
+.recipeCard:hover, .home .recipeCard:hover { transform: translate(-3px, -3px); box-shadow: 7px 7px 0 var(--qms-ink); }
+.recipeImage { border-bottom: 2px solid var(--qms-ink); }
+.recipeInfo h3 { color: var(--qms-ink); font-weight: 700; }
+.recipeInfo > p { color: var(--qms-chilli); }
+.recipeInfo > span { color: var(--qms-ink); border-top: 2px dashed #22170f2e; }
+
+/* Closing editorial cards + how to order */
+.home .editorialCard, .home .editorialCard:nth-child(2) { border: 2px solid var(--qms-ink); border-radius: 22px; box-shadow: var(--qms-sticker); background: var(--qms-leaf-soft); }
+.home .editorialCard:nth-child(2) { background: var(--qms-blush); }
+.home .editorialCard:hover { transform: translate(-3px, -3px); box-shadow: 7px 7px 0 var(--qms-ink); border-color: var(--qms-ink); background: var(--qms-leaf-soft); }
+.home .editorialCard:nth-child(2):hover { background: var(--qms-blush); }
+.home .editorialTop { color: var(--qms-ink); border-color: #22170f33; }
+.home .editorialCard h2 { color: var(--qms-ink); font-weight: 800; }
+.home .editorialCard .textLink { color: var(--qms-chilli); }
+.home .howToOrder { background: var(--qms-turmeric); border: 2px solid var(--qms-ink); border-radius: 22px; box-shadow: var(--qms-sticker-lg); }
+.home .howToOrder h2 em { color: var(--qms-chilli-dark); }
+.home .howToOrder li { border-color: #22170f33; }
+.home .howToOrder li > span { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 2px solid var(--qms-ink); border-radius: 50%; background: #fff4e0; color: var(--qms-ink); font-weight: 800; }
+.home .howToOrder li p { color: #3d2c1f; }
+
+/* Shop page */
+.storefront .shopIntro { background: var(--qms-turmeric); border-bottom: 3px solid var(--qms-ink); color: var(--qms-ink); }
+.storefront .shopIntro .eyebrow { background: #fff4e0; }
+.storefront .shopIntro em { color: var(--qms-chilli-dark); }
+.storefront .shopIntro .breadcrumb, .storefront .introBottom > p { color: #3d2c1f; font-weight: 500; }
+.storefront .shopIntro .textLink { color: var(--qms-ink); }
+.storefront .searchField { border: 2px solid var(--qms-ink); border-radius: 12px; padding: 4px 14px; background: #fff; box-shadow: 3px 3px 0 var(--qms-ink); color: var(--qms-chilli); }
+.storefront .sortField select { border: 2px solid var(--qms-ink); border-radius: 12px; background: #fff; color: var(--qms-ink); }
+.storefront .categoryPills button { border: 2px solid var(--qms-ink); border-radius: 999px; color: var(--qms-ink); font-weight: 700; background: #fff; }
+.storefront .categoryPills button[aria-pressed='true'] { background: var(--qms-ink); color: var(--qms-turmeric); border-color: var(--qms-ink); }
+.storefront .quickSearch button { border: 2px solid #22170f55; color: var(--qms-ink); font-weight: 600; }
+.storefront .quickSearch button:hover { background: var(--qms-turmeric); border-color: var(--qms-ink); }
+.storefront .results button { color: var(--qms-chilli); font-weight: 700; }
+.storefront .stockToggle input { accent-color: var(--qms-chilli); }
+.storefront .empty, .storefront .helpStrip { border: 2px solid var(--qms-ink); border-radius: 22px; background: var(--qms-leaf-soft); box-shadow: var(--qms-sticker); }
+.storefront .helpStrip .outlineButton { color: var(--qms-ink); border-color: var(--qms-ink); background: #fff; }
+
+.storefront :focus-visible, .productCard :focus-visible { outline: 3px solid var(--qms-chilli); outline-offset: 3px; }
+
+@media (max-width: 767px) {
+  .home .hero h1 { font-size: clamp(40px, 11vw, 54px); }
+  .home .heroDescription { font-size: 16px; }
+  .home .heroArt { border-left: 0; border-top: 3px solid var(--qms-ink); }
+  .home .categoryCard { min-height: 0; border-radius: 16px; box-shadow: 3px 3px 0 var(--qms-ink); }
+  .home .categoryCard h3 { font-size: 18px; }
+  .home .categoryCard .categoryArrow { width: 28px; height: 28px; padding: 4px; }
+  .storefront .productCard, .home .selectionSection .productCard { border-radius: 14px; box-shadow: 3px 3px 0 var(--qms-ink); }
+  .storefront .productCard:hover, .home .selectionSection .productCard:hover { transform: none; box-shadow: 3px 3px 0 var(--qms-ink); }
+  .storefront .productBody h3 { font-size: 17px; }
+  .marqueeTrack > span { padding: 12px 16px; }
+  .home .howToOrder { box-shadow: var(--qms-sticker); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home .categoryCard:hover, .storefront .productCard:hover, .recipeCard:hover, .home .editorialCard:hover { transform: none; }
+}

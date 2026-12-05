@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,500..700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -563,3 +563,57 @@ a {
  .recipe-topics button { flex: none; white-space: nowrap; }
 }
 .qms-wordmark{display:inline-flex;position:relative;align-items:center;justify-content:center;flex-shrink:0;width:142px;height:48px;overflow:hidden}.qms-wordmark img{display:block;flex:none;width:100%;height:100%;object-fit:contain}.site-footer .qms-wordmark{width:168px;height:57px}.royal-auth-stage .qms-wordmark{width:190px;height:65px}@media(max-width:600px){.qms-wordmark{width:116px;height:40px}.site-footer .qms-wordmark{width:148px;height:50px}.royal-auth-stage .qms-wordmark{width:170px;height:58px}}
+
+/* ==========================================================================
+   QMS design v2 ("bold heritage"), inspired by playful D2C spice brands:
+   warm paper, spice-ink outlines, chilli + turmeric accents, chunky serif
+   headlines and hard "sticker" shadows. Admin keeps its own look.
+   ========================================================================== */
+:root {
+  --font-display: 'Fraunces', 'Lora', Georgia, serif;
+  --qms-ink: #22170f;
+  --qms-paper: #fbf5ea;
+  --qms-paper-2: #f3e8d4;
+  --qms-chilli: #c4431c;
+  --qms-chilli-dark: #9e3313;
+  --qms-turmeric: #f2b53a;
+  --qms-leaf: #2e4a2e;
+  --qms-leaf-soft: #dde6cf;
+  --qms-maroon: #6b1e1b;
+  --qms-blush: #f7dcc6;
+  --qms-sticker: 4px 4px 0 var(--qms-ink);
+  --qms-sticker-lg: 6px 6px 0 var(--qms-ink);
+}
+.admin-panel { --font-display: 'Lora', Georgia, serif; }
+
+/* Inner pages (account, sign in, legal, FAQ): warm spice-ink instead of green. */
+.customer-site { background: var(--qms-paper); }
+.customer-site .royal-page { background: radial-gradient(ellipse at 95% 0, #c4431c22, transparent 45%), var(--qms-ink); }
+.customer-site .royal-auth-stage { background: radial-gradient(ellipse at top, #f2b53a1f, transparent 60%), var(--qms-ink); }
+.customer-site .royal-panel, .customer-site .royal-auth-card { background: #2d2118; border: 2px solid #f2b53a40; border-radius: 18px; box-shadow: 6px 6px 0 #00000055; }
+.customer-site .royal-field { background: #1a120c; border-color: #f2b53a3d; }
+.customer-site .royal-title { font-weight: 700; letter-spacing: -.03em; }
+.customer-site .royal-button, .site-footer .royal-button { background: var(--qms-turmeric); color: var(--qms-ink); border: 2px solid var(--qms-ink); box-shadow: 3px 3px 0 #000; font-weight: 700; transition: transform .15s, box-shadow .15s; }
+.customer-site .royal-button:hover, .site-footer .royal-button:hover { background: #ffc552; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #000; }
+.customer-site .royal-button:active, .site-footer .royal-button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+.customer-site .royal-button-secondary { border: 2px solid #f2b53a80; color: #ffe2a6; }
+.checkout-page>div>header { background: linear-gradient(120deg, #6b1e1b, #2d2118); border: 2px solid #f2b53a40; }
+.checkout-guidance a { color: #ffd27a; }
+.recipe-topics button[aria-pressed=true] { background: var(--qms-turmeric); color: var(--qms-ink); border-color: var(--qms-turmeric); }
+.cart-alert { background: #2d2118fa; border: 2px solid var(--qms-turmeric); box-shadow: 5px 5px 0 #000; }
+.cart-alert p, .cart-alert a { color: #ffd27a; }
+
+/* Footer: a bold chilli sign-off on spice ink. */
+.site-footer { background: var(--qms-ink); border-top: 0; padding-top: 0; }
+.site-footer .footer-inner { padding-top: 0; }
+.footer-signoff { margin: 0 calc(50% - 50vw) 36px; padding: 56px max(20px, calc(50vw - 580px)) 48px; background: var(--qms-chilli); border-bottom: 3px solid var(--qms-ink); }
+.footer-signoff>p { color: #fff4e0; font-weight: 800; letter-spacing: -.035em; }
+.footer-signoff em { color: var(--qms-turmeric); font-style: italic; }
+.footer-signoff>span { color: #ffe3c9; font-size: 14px; }
+.footer-intro, .footer-bottom { border-color: #f2b53a26; }
+.footer-links h2 { color: var(--qms-turmeric); text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; }
+.footer-links a, .footer-intro p, .footer-bottom { color: #d9cbb6; }
+.footer-links a:hover { color: #fff; }
+@media (max-width: 767px) {
+  .footer-signoff { padding: 34px 18px 30px; margin-bottom: 22px; }
+}

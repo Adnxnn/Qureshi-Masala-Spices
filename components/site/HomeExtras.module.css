@@ -54,3 +54,44 @@
   .reviewCard { width: 280px; padding: 22px; }
   .price { font-size: 34px; }
 }
+
+/* Design v2: deal as a chilli poster, process as numbered stickers, reviews on ink. */
+.deal { background: var(--qms-chilli); color: #fff4e0; border-block: 3px solid var(--qms-ink); }
+.dealImage { background: var(--qms-turmeric); border: 3px solid var(--qms-ink); box-shadow: 8px 8px 0 var(--qms-ink); }
+.dealImage img { filter: drop-shadow(6px 10px 0 #22170f40); }
+.dealBadge { width: 92px; height: 92px; display: grid; place-items: center; padding: 0; border: 3px solid var(--qms-ink); border-radius: 50%; background: var(--qms-ink); color: var(--qms-turmeric); font: 800 20px/1 var(--font-display); text-align: center; transform: rotate(-10deg); top: -18px; left: -18px; }
+.dealCopy :global(.eyebrow), .dealCopy > p:first-child { color: var(--qms-ink); }
+.dealCopy h2 { font-weight: 800; letter-spacing: -.035em; }
+.dealCopy h2 em { color: var(--qms-turmeric); }
+.dealCopy > p { color: #ffe3c9; }
+.timer div { background: var(--qms-ink); border: 2px solid var(--qms-ink); box-shadow: 4px 4px 0 #00000055; }
+.timer strong { color: var(--qms-turmeric); font-weight: 800; }
+.timer span { color: #fbe6d4; }
+.price { color: #fff4e0; font-weight: 800; }
+.was { color: #ffd7c0; }
+.save { background: var(--qms-turmeric); color: var(--qms-ink); border: 2px solid var(--qms-ink); font-weight: 800; }
+.dealButton { background: var(--qms-turmeric); color: var(--qms-ink); border: 2px solid var(--qms-ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--qms-ink); font-weight: 800; transition: transform .15s, box-shadow .15s; }
+.dealButton:hover { background: #ffc552; transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--qms-ink); }
+
+.process { background: var(--qms-paper); color: var(--qms-ink); }
+.processStep { background: #fffdf8; border: 2px solid var(--qms-ink); border-radius: 20px; box-shadow: var(--qms-sticker); padding-top: 30px; }
+.processStep:nth-child(3n+1) { background: #fff3d4; }
+.processStep:nth-child(3n+2) { background: var(--qms-leaf-soft); }
+.processStep:nth-child(3n+3) { background: var(--qms-blush); }
+.processStep span { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--qms-ink); border-radius: 50%; background: var(--qms-chilli); color: #fff4e0; font: 800 16px/1 var(--font-display); letter-spacing: 0; }
+.processStep h3 { font-weight: 800; letter-spacing: -.02em; }
+.processStep p { color: #4d3b2d; }
+
+.reviews { background: var(--qms-ink); color: #fff4e0; border-block: 3px solid var(--qms-ink); }
+.reviews :global(h2) { color: #fff4e0; }
+.reviewCard { background: #fff4e0; color: var(--qms-ink); border: 2px solid #000; box-shadow: 5px 5px 0 var(--qms-chilli); }
+.reviewCard:nth-child(even) { transform: rotate(1deg); box-shadow: 5px 5px 0 var(--qms-turmeric); }
+.reviewCard:nth-child(odd) { transform: rotate(-1deg); }
+.stars { color: var(--qms-chilli); }
+.reviewCard blockquote { font-weight: 600; }
+.reviewCard figcaption { color: #6d5848; }
+.reviewCard figcaption strong { color: var(--qms-ink); }
+@media (max-width: 600px) {
+  .dealBadge { width: 72px; height: 72px; font-size: 16px; top: -10px; left: -6px; }
+  .processStep { box-shadow: 3px 3px 0 var(--qms-ink); }
+}

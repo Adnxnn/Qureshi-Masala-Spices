@@ -3,3 +3,24 @@
 .actions a[aria-current=page]{color:#edc683}
 @media(max-width:600px){.actions a,.actions button{width:40px;height:44px}}
 @media(max-width:360px){.bar{padding-inline:12px;gap:6px}.logo{width:102px}.actions a,.actions button{width:38px}}
+
+/* Design v2: spice-ink header with a turmeric underline and sticker cart badge. */
+.header{background:#22170ff7;border-bottom:3px solid #c4431c;color:#fff4e0}
+.desktop{gap:6px}
+.desktop a{padding:9px 13px;border-radius:999px;font-size:14px;font-weight:600;color:#f1e4cd;transition:background .15s,color .15s}
+.desktop a:hover{background:#ffffff14;color:#fff}
+.desktop a[aria-current]{background:#f2b53a;color:#22170f}
+.actions a[aria-current=page]{color:#f2b53a}
+.count{background:#f2b53a;color:#22170f;border:2px solid #22170f;min-width:20px;line-height:14px}
+.dialog{background:#fbf5ea;color:#22170f}
+.panelHeader{border-bottom:3px solid #22170f;background:#f2b53a}
+.panelHeader h2{font-weight:800}
+.mobile a{font-weight:700}
+.mobile a span{color:#c4431c;font-weight:700}
+.mobile a[aria-current]{color:#c4431c}
+.search form>div{border:2px solid #22170f;box-shadow:3px 3px 0 #22170f}
+.suggestions a{border:2px solid #22170f;font-weight:600}
+.suggestions a:hover{background:#f2b53a}
+.primary{background:#c4431c;color:#fff4e0;border:2px solid #22170f;box-shadow:4px 4px 0 #22170f;font-weight:700}
+.primary:hover{background:#9e3313}
+@media(max-width:1250px) and (min-width:1101px){.desktop a{padding-inline:9px;font-size:13px}}

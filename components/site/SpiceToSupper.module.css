@@ -6,3 +6,20 @@
 @keyframes recipe-reveal{from{opacity:.35;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.panelBody{animation:none}}
 @media(max-width:700px){.section{padding-block:40px 44px}.heading{margin-bottom:20px}.heading h2{line-height:1.13}.scene,.spiceSide,.dishSide{min-height:280px}.panelBody{min-height:0}.panelBody h3{line-height:1.15}.links a{min-height:52px}}
+
+/* Design v2: spice-to-supper on ink with chunky headings and sticker panel. */
+.section { background: var(--qms-ink); border-block: 3px solid var(--qms-ink); }
+.heading h2 { font-weight: 800; }
+.heading h2 em { color: var(--qms-turmeric); font-weight: 700; }
+.eyebrow { color: var(--qms-turmeric); }
+.stage { border: 3px solid #000; border-radius: 24px; overflow: hidden; box-shadow: 8px 8px 0 var(--qms-chilli); }
+.panel { background: var(--qms-paper); color: var(--qms-ink); }
+.panelEyebrow, .slideNumber, .choices button span { color: var(--qms-chilli); }
+.panelBody h3 { font-weight: 800; }
+.links a { background: var(--qms-chilli); border: 2px solid var(--qms-ink); border-radius: 12px; box-shadow: 3px 3px 0 var(--qms-ink); }
+.links a:last-child { background: #fff; color: var(--qms-ink); border: 2px solid var(--qms-ink); }
+.links a:only-child { background: var(--qms-chilli); border: 2px solid var(--qms-ink); }
+.links a:hover { background: var(--qms-chilli-dark); color: #fff4e0; }
+.arrows button { border: 2px solid var(--qms-ink); border-radius: 50%; }
+.dots button[aria-current=true]::after { background: var(--qms-chilli); }
+@media(max-width:700px){ .stage { box-shadow: 4px 4px 0 var(--qms-chilli); border-radius: 18px; } }

@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Fragment } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, Clock3, Leaf, MessageCircle, Package, Utensils } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, Clock3, Leaf, Package } from 'lucide-react'
 import { getProducts, getPublicRecipes } from '@/lib/actions'
 import HeroProductCarousel from '@/components/site/HeroProductCarousel'
 import ProductGrid from '@/components/site/ProductGrid'
@@ -21,6 +21,8 @@ import { isBestSeller } from '@/lib/product-utils'
 import { isSoldOut } from '@/lib/stock'
 
 export const dynamic = 'force-dynamic'
+
+const Sparkle = () => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 0c.6 6.4 5.6 11.4 12 12-6.4.6-11.4 5.6-12 12-.6-6.4-5.6-11.4-12-12C6.4 11.4 11.4 6.4 12 0Z" /></svg>
 
 const categories = [
   { name: 'Chicken favourites', category: 'chicken', note: 'For grills, curries & gatherings', image: '/images/Chicken Masala.png' },
@@ -67,10 +69,13 @@ export default async function HomePage() {
     </section>
     </>,
     service_bar: <>
-    <div className={styles.serviceBar} aria-label="The QMS experience">
-      <div><span className={styles.serviceNumber}>01</span><Package size={19} /><span>Pick the pack that suits your kitchen</span></div>
-      <div><span className={styles.serviceNumber}>02</span><Utensils size={19} /><span>Find a recipe for your next meal</span></div>
-      <div><span className={styles.serviceNumber}>03</span><MessageCircle size={19} /><span>{prepaid ? 'Pay securely online' : 'Confirm personally on WhatsApp'}</span></div>
+    <div className={styles.marquee}>
+      <p className={styles.srOnly}>Small-batch blends, no added preservatives, freshly ground, packed in resealable pouches, {prepaid ? 'secure online payment' : 'orders confirmed personally on WhatsApp'}.</p>
+      <div className={styles.marqueeTrack} aria-hidden="true">
+        {[0, 1].map(copy => <Fragment key={copy}>
+          {['Small-batch blends', 'No added preservatives', 'Freshly ground', 'Resealable packs', prepaid ? 'Secure online payment' : 'Confirmed on WhatsApp', 'Made in Bangalore'].map(item => <span key={item}><Sparkle /> {item}</span>)}
+        </Fragment>)}
+      </div>
     </div>
     </>,
     banners_top: <BannerSlot banners={banners.items} placement="home_top" />,
@@ -80,7 +85,7 @@ export default async function HomePage() {
     <section id="collection" className={styles.section}>
       <div className={styles.container}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>The collection</p><h2>A flavour for<br /><em>every kind of cook.</em></h2></div><p>Weeknight comfort. Weekend feasts. Find the spices that belong in your kitchen.</p></div>
-        <div className={styles.categoryGrid}>{categories.map((category, index) => <Link key={category.category} href={`/shop?category=${category.category}`} className={styles.categoryCard}><span className={styles.categoryNumber}>0{index + 1}</span><div className={styles.categoryImage}><Image src={category.image} alt="" fill sizes="(max-width: 767px) 40vw, 20vw" /></div><div><h3>{category.name}</h3><p>{category.note}</p></div><ArrowUpRight className={styles.categoryArrow} size={20} aria-hidden="true" /></Link>)}</div>
+        <div className={styles.categoryGrid}>{categories.map((category, index) => <Link key={category.category} href={`/shop?category=${category.category}`} className={`${styles.categoryCard} ${styles[`tone${index % 4}`]}`}><span className={styles.categoryNumber}>0{index + 1}</span><div className={styles.categoryImage}><Image src={category.image} alt="" fill sizes="(max-width: 767px) 40vw, 20vw" /></div><div><h3>{category.name}</h3><p>{category.note}</p></div><ArrowUpRight className={styles.categoryArrow} size={20} aria-hidden="true" /></Link>)}</div>
       </div>
     </section>
     </>,

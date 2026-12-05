@@ -109,3 +109,32 @@
 .favoriteButton[aria-pressed=true]{background:#a4523c;border-color:#a4523c;color:#fff}
 @media(max-width:767px){.favoriteButton{top:14px;right:14px;width:44px;height:44px}}
 @media(prefers-reduced-motion:reduce){.favoriteButton{transition:none}.favoriteButton:hover{transform:none}}
+
+/* Design v2: product page on warm paper with a turmeric stage and ink outlines. */
+.page { background: var(--qms-paper); color: var(--qms-ink); }
+.gallery { background: radial-gradient(circle at 50% 42%, #ffe39b, var(--qms-turmeric) 60%, #e08a24); border: 3px solid var(--qms-ink); border-radius: 28px; box-shadow: 8px 8px 0 var(--qms-ink); }
+.halo { border: 3px dashed #22170f33; box-shadow: none; }
+.pack { filter: drop-shadow(8px 14px 0 #22170f38); }
+.galleryLabel { color: var(--qms-ink); font-weight: 700; }
+.eyebrow, .availability, .feedback { color: var(--qms-chilli); font-weight: 700; }
+.details h1 { font-weight: 800; letter-spacing: -.035em; line-height: 1.04; font-size: clamp(34px, 3.8vw, 56px); }
+.description { color: #5d4a3b; }
+.price strong { font-size: 32px; font-weight: 800; }
+.atGlance span { background: #fffdf8; border: 2px solid var(--qms-ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--qms-ink); color: #6d5848; }
+.atGlance strong { color: var(--qms-ink); }
+.sizes button { border: 2px solid #22170f40; border-radius: 14px; background: #fffdf8; }
+.sizes button[aria-pressed=true] { border-color: var(--qms-ink); background: #fff3d4; box-shadow: 3px 3px 0 var(--qms-ink); }
+.sizes svg { color: var(--qms-chilli); }
+.quantity { border: 2px solid var(--qms-ink); border-radius: 12px; background: #fff; }
+.orderNote { background: var(--qms-leaf-soft); border: 2px solid var(--qms-ink); }
+.orderNote svg, .accordions a { color: var(--qms-leaf); }
+.page :global(.royal-button) { background: var(--qms-chilli); color: #fff4e0; border: 2px solid var(--qms-ink); box-shadow: 4px 4px 0 var(--qms-ink); }
+.page :global(.royal-button):hover { background: var(--qms-chilli-dark); }
+.page :global(.royal-button-secondary) { color: var(--qms-ink); border: 2px solid var(--qms-ink); background: #fff; }
+.page :focus-visible { outline: 3px solid var(--qms-chilli); }
+.accordions details, .more { border-color: #22170f2e; }
+.recipeCard { border: 2px solid var(--qms-ink); box-shadow: 4px 4px 0 var(--qms-ink); }
+.favoriteButton { border: 2px solid var(--qms-ink); box-shadow: 2px 2px 0 var(--qms-ink); color: var(--qms-ink); }
+.favoriteButton[aria-pressed=true] { background: var(--qms-chilli); border-color: var(--qms-ink); }
+.sticky { background: #fbf5eaf7; border-top: 3px solid var(--qms-ink); }
+@media (max-width: 767px) { .gallery { box-shadow: 4px 4px 0 var(--qms-ink); border-radius: 20px; } }
