@@ -12,12 +12,63 @@ import type { User as UserType } from '@/types'
 import styles from './Navigation.module.css'
 
 const links = [['/shop', 'Shop spices'], ['/recipes', 'Recipes'], ['/our-story', 'Our story'], ['/our-heritage', 'Our heritage'], ['/stock-our-products', 'For retailers'], ['/contact', 'Contact']]
+// The header takes on the colour of whatever is just below it, so it blends
+// with each page section while scrolling. Text flips between ink and cream
+// for contrast. Photos and videos count as dark.
+const DARK_FALLBACK = 'rgb(34, 23, 15)'
+function parseRgb(value: string) {
+  const match = value.match(/rgba?\(([^)]+)\)/)
+  if (!match) return null
+  const [r, g, b, a = '1'] = match[1].split(/[\s,/]+/).filter(Boolean)
+  return { r: Number(r), g: Number(g), b: Number(b), a: Number(a) }
+}
+function colourBelow(x: number, y: number): string {
+  let element = document.elementFromPoint(x, y) as HTMLElement | null
+  while (element && element !== document.documentElement) {
+    if (element.tagName === 'IMG' || element.tagName === 'VIDEO' || element.tagName === 'CANVAS') return DARK_FALLBACK
+    const style = getComputedStyle(element)
+    const colour = parseRgb(style.backgroundColor)
+    if (colour && colour.a >= 0.6) return `rgb(${colour.r}, ${colour.g}, ${colour.b})`
+    if (style.backgroundImage && style.backgroundImage !== 'none' && style.backgroundImage.includes('url(')) return DARK_FALLBACK
+    element = element.parentElement
+  }
+  return getComputedStyle(document.body).backgroundColor || DARK_FALLBACK
+}
+function useAdaptiveHeader(ref: React.RefObject<HTMLElement>, pathname: string) {
+  useEffect(() => {
+    const header = ref.current
+    if (!header) return
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const rect = header.getBoundingClientRect()
+      const background = colourBelow(window.innerWidth / 2, Math.min(window.innerHeight - 1, rect.bottom + 6))
+      const rgb = parseRgb(background) ?? { r: 34, g: 23, b: 15, a: 1 }
+      const luminance = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255
+      header.style.setProperty('--hdr-bg', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.96)`)
+      header.dataset.tone = luminance > 0.55 ? 'light' : 'dark'
+    }
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update) }
+    update()
+    const late = window.setTimeout(update, 600)
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      window.clearTimeout(late)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [ref, pathname])
+}
+
 export default function Header({ user }: { user: UserType | null }) {
   const pathname = usePathname()
   const { features, header } = useSiteConfig()
   const menu = header.menu.length ? header.menu.map((item) => [item.href || '/', item.label] as [string, string]) : links
   const visibleLinks = menu.filter(([href]) => href !== '/recipes' || features.show_recipes)
   const dialog = useRef<HTMLDialogElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const [panel, setPanel] = useState<'menu' | 'search'>('menu')
   const [mounted, setMounted] = useState(false)
@@ -25,6 +76,7 @@ export default function Header({ user }: { user: UserType | null }) {
   const favoritesCount = useFavorites(state => state.productIds.length)
   const count = mounted ? items.reduce((sum, item) => sum + item.quantity, 0) : 0
   useEffect(() => { setMounted(true) }, [])
+  useAdaptiveHeader(headerRef, pathname)
   useEffect(() => { dialog.current?.close() }, [pathname])
   useEffect(() => {
     const element = dialog.current
@@ -41,7 +93,7 @@ export default function Header({ user }: { user: UserType | null }) {
   function close() { dialog.current?.close() }
   return <>
     <a className={styles.skip} href="#main-content">Skip to content</a>
-    <header className={styles.header}><div className={styles.bar}>
+    <header ref={headerRef} className={styles.header}><div className={styles.bar}>
       <Link href="/" aria-label="QMS home" className={styles.logo}><BrandMark className={styles.logoMark} src={header.logo_url || '/images/qms-logo-tradition.png'} /></Link>
       <nav aria-label="Main navigation" className={styles.desktop}>{visibleLinks.map(([href, label]) => <Link key={href} href={href} aria-current={pathname.startsWith(href) ? 'page' : undefined}>{label}</Link>)}</nav>
       <div className={styles.actions}>

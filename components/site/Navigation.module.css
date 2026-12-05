@@ -30,3 +30,18 @@
 .logo .logoMark img{object-fit:contain}
 @media(max-width:600px){.logo{width:auto}.logo .logoMark{width:100px;height:48px;padding:2px 4px;border-radius:8px}}
 @media(max-width:360px){.logo .logoMark{width:88px;height:42px}}
+/* Adaptive header: background follows the section below (set from Header.tsx),
+   text flips between ink and cream. Plain logo, no tile. */
+.header{background:var(--hdr-bg,#22170ff7);color:#fff4e0;border-bottom:1px solid #ffffff1f;transition:background-color .35s ease,color .35s ease,border-color .35s ease}
+.header[data-tone=light]{color:#22170f;border-bottom-color:#22170f1f}
+.header[data-tone=light] .desktop a{color:#22170f}
+.header[data-tone=light] .desktop a:hover{background:#22170f12;color:#22170f}
+.header .desktop a[aria-current]{background:currentColor}
+.header .desktop a[aria-current]{background:#fff4e0;color:#22170f}
+.header[data-tone=light] .desktop a[aria-current]{background:#22170f;color:#fff4e0}
+.header[data-tone=light] .actions a[aria-current=page]{color:#c4431c}
+.header[data-tone=light] .actions button:hover,.header[data-tone=light] .actions a:hover{background:#22170f12}
+.logo .logoMark{width:128px;height:60px;padding:0;border-radius:0;background:none;box-shadow:none}
+@media(max-width:600px){.logo .logoMark{width:100px;height:47px;padding:0;border-radius:0}}
+@media(max-width:360px){.logo .logoMark{width:88px;height:41px}}
+@media(prefers-reduced-motion:reduce){.header{transition:none}}
