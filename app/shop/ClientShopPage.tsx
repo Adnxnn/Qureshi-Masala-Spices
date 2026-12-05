@@ -83,6 +83,9 @@ export default function ClientShopPage({ initialProducts, categories = [] }: { i
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialProducts, selectedCategory, inStock, searchQuery, sortBy, categories])
 
+  // Single packs first, combos in their own section below.
+  const singles = filtered.filter(product => !isCombo(product, comboCategoryIds))
+  const combos = filtered.filter(product => isCombo(product, comboCategoryIds))
   const hasFilters = !!searchQuery || selectedCategory !== 'all' || inStock || sortBy !== 'featured'
   function reset() { setSearchQuery(''); setSelectedCategory('all'); setInStock(false); setSortBy('featured') }
 
@@ -104,8 +107,13 @@ export default function ClientShopPage({ initialProducts, categories = [] }: { i
         </div>
         <div className={styles.filterRow}><div className={styles.categoryPills} role="group" aria-label="Shop by dish">{pills.map(category => <button type="button" key={category.value} aria-pressed={selectedCategory === category.value || descendantIds(category.value).has(categories.find(item => item.slug === selectedCategory)?.id ?? '')} onClick={() => setSelectedCategory(category.value)}>{category.label}</button>)}</div><label className={styles.stockToggle}><input type="checkbox" checked={inStock} onChange={event => setInStock(event.target.checked)} /> In stock only</label></div>
         {useDbCategories && (() => { const parent = categories.find(item => item.slug === selectedCategory); const root = parent?.parent_id ? categories.find(item => item.id === parent.parent_id) : parent; const children = root ? categories.filter(item => item.parent_id === root.id) : []; return children.length ? <div className={styles.categoryPills} role="group" aria-label={`Types of ${root!.name}`} style={{ marginTop: 12 }}><button type="button" aria-pressed={selectedCategory === root!.slug} onClick={() => setSelectedCategory(root!.slug)}>All {root!.name.toLowerCase()}</button>{children.map(child => <button type="button" key={child.id} aria-pressed={selectedCategory === child.slug} onClick={() => setSelectedCategory(child.slug)}>{child.name}</button>)}</div> : null })()}
-        <div className={styles.results}><p role="status">{filtered.length} {filtered.length === 1 ? 'blend' : 'blends'} to explore</p>{hasFilters && <button type="button" onClick={reset}>Clear filters <X size={14} aria-hidden="true" /></button>}</div>
-        {filtered.length ? <ProductGrid products={filtered} comboCategoryIds={comboCategoryIds} /> : <div className={styles.empty}><Search size={32} aria-hidden="true" /><h2>No blends found.</h2><p>Try another spice name or clear your filters to explore the collection.</p><button type="button" onClick={reset} className={styles.primaryButton}>View all spices</button></div>}
+        <div className={styles.results}><p role="status">{singles.length} {singles.length === 1 ? 'blend' : 'blends'}{combos.length ? ` and ${combos.length} ${combos.length === 1 ? 'combo' : 'combos'}` : ''} to explore</p>{hasFilters && <button type="button" onClick={reset}>Clear filters <X size={14} aria-hidden="true" /></button>}</div>
+        {singles.length > 0 && <ProductGrid products={singles} comboCategoryIds={comboCategoryIds} />}
+        {combos.length > 0 && <div id="combos" className={styles.shopCombos}>
+          <div className={styles.shopCombosHead}><div><p className={styles.eyebrow}>Combo Mania</p><h2>Four favourites. <em>One price.</em></h2><p>Each combo has 4 of our masalas in one box.</p></div><Link href="/combo-mania" className={styles.textLink}>See the Combo Mania page <ArrowUpRight size={18} /></Link></div>
+          <ProductGrid products={combos} comboCategoryIds={comboCategoryIds} />
+        </div>}
+        {filtered.length ? null : <div className={styles.empty}><Search size={32} aria-hidden="true" /><h2>No blends found.</h2><p>Try another spice name or clear your filters to explore the collection.</p><button type="button" onClick={reset} className={styles.primaryButton}>View all spices</button></div>}
         <div className={styles.helpStrip}><div><p className={styles.eyebrow}>Good food starts with a conversation</p><h2>Need a hand choosing?</h2></div><Link href="/contact" className={styles.outlineButton}>Talk to our team <ArrowUpRight size={17} /></Link></div>
       </div>
     </section>

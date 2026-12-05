@@ -645,3 +645,11 @@
 .comboView { flex: 1 1 140px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 9px 14px; border: 2px solid var(--qms-ink); border-radius: 8px; color: var(--qms-ink); font-size: 13px; font-weight: 700; }
 .comboView:hover { background: #fff3d4; }
 @media (max-width: 639px) { .comboActions { flex-direction: column; } .comboActions .addButton, .comboView { flex: none; width: 100%; } }
+
+/* Shop page: combos in their own section after the single packs */
+.shopCombos { margin-top: 64px; padding-top: 40px; border-top: 2px solid #1f1a14; }
+.shopCombosHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.shopCombosHead h2 { font-family: var(--font-display, Georgia, serif); font-size: clamp(2rem, 4vw, 3rem); line-height: 1.05; margin: 4px 0 8px; }
+.shopCombosHead h2 em { color: #c4431c; }
+.shopCombosHead p:last-child { margin: 0; color: #6b5c4d; }
+@media (max-width: 640px) { .shopCombos { margin-top: 44px; padding-top: 28px; } }

@@ -4,7 +4,7 @@ import { Fragment } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, Clock3, Leaf, Package } from 'lucide-react'
 import { getProducts, getPublicRecipes } from '@/lib/actions'
 import HeroProductCarousel from '@/components/site/HeroProductCarousel'
-import ProductGrid from '@/components/site/ProductGrid'
+import SpotlightCarousel from '@/components/site/SpotlightCarousel'
 import SpiceFinder from '@/components/site/SpiceFinder'
 import HomeStoryFilm from '@/components/site/HomeStoryFilm'
 import SpiceToSupper, { type SupperPair } from '@/components/site/SpiceToSupper'
@@ -63,7 +63,7 @@ export default async function HomePage() {
         <div className={styles.heroActions}><Link href="/shop" className={styles.primaryButton}>Explore the spices <ArrowUpRight size={19} /></Link><Link href="/our-story" className={styles.textLink}>Our story <ArrowUpRight size={17} /></Link></div>
         <a href="#collection" className={styles.discover}><ArrowDown size={16} /> Discover your next favourite</a>
       </div>
-      <HeroProductCarousel products={products.filter(product => product.is_active && product.image_url).map(product => ({
+      <HeroProductCarousel products={products.filter(product => product.is_active && product.image_url && !isCombo(product)).map(product => ({
         id: product.id,
         name: product.name,
         image: product.image_url,
@@ -76,7 +76,7 @@ export default async function HomePage() {
       <p className={styles.srOnly}>Small-batch blends, no added preservatives, freshly ground, packed in resealable pouches, {prepaid ? 'secure online payment' : 'orders confirmed personally on WhatsApp'}.</p>
       <div className={styles.marqueeTrack} aria-hidden="true">
         {[0, 1].map(copy => <Fragment key={copy}>
-          {['Small-batch blends', 'No added preservatives', 'Freshly ground', 'Resealable packs', prepaid ? 'Secure online payment' : 'Confirmed on WhatsApp', 'Made in Bangalore'].map(item => <span key={item}><Sparkle /> {item}</span>)}
+          {['Small-batch blends', 'No added preservatives', 'Freshly ground', 'Resealable packs', prepaid ? 'Secure online payment' : 'Confirmed on WhatsApp', 'Made in Coorg'].map(item => <span key={item}><Sparkle /> {item}</span>)}
         </Fragment>)}
       </div>
     </div>
@@ -114,16 +114,16 @@ export default async function HomePage() {
           </Link>
         </div>
         <div className={homeCombo.row}>
-          <ProductGrid products={combos.slice(0, 3)} />
+          <SpotlightCarousel products={[...combos].sort((a, b) => Number(!!b.is_bestseller) - Number(!!a.is_bestseller))} variant="combo" />
         </div>
-        {combos.length > 3 && <p className={homeCombo.more}><Link href="/combo-mania" className={styles.textLink}>See all {combos.length} combos <ArrowUpRight size={18} aria-hidden="true" /></Link></p>}
+        {combos.length > 1 && <p className={homeCombo.more}><Link href="/combo-mania" className={styles.textLink}>See all {combos.length} combos <ArrowUpRight size={18} aria-hidden="true" /></Link></p>}
       </div>
     </section>
     })()}
     {selection.length > 0 ? <section className={styles.selectionSection}>
       <div className={styles.container}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{bestsellers.length > 0 ? 'Bestsellers' : 'Meet your next kitchen staple'}</p><h2>{bestsellers.length > 0 ? <>Tried once,<br /><em>reordered forever.</em></> : <>Ready for <em>your table.</em></>}</h2></div><Link href="/shop" className={styles.textLink}>Shop the full collection <ArrowUpRight size={18} /></Link></div>
-        <ProductGrid products={selection} />
+        <SpotlightCarousel products={(bestsellers.length > 0 ? bestsellers : available.filter(product => !isCombo(product))).slice(0, 8)} variant="single" />
       </div>
     </section> : null}
     </>,
