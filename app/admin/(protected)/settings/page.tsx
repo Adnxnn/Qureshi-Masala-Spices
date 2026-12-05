@@ -8,7 +8,7 @@ import {
   adminUpdateStoreSettings,
 } from '@/lib/admin-actions'
 import { PACK_WEIGHTS, type StoreSettings } from '@/types'
-import WhatsAppCheck from './WhatsAppCheck'
+import Link from 'next/link'
 
 const weightLabel = (grams: number) => (grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`)
 
@@ -222,7 +222,7 @@ export default function AdminSettingsPage() {
           })}
         </div>
       </section>
-      <WhatsAppCheck />
+      <Link href="/admin/whatsapp" className="mt-8 flex items-center justify-between gap-4 rounded-2xl border border-[#e4dccf] bg-white p-5 hover:border-[#c4431c]"><span><span className="block text-lg font-bold text-[#1f1a14]">WhatsApp order alerts</span><span className="block text-[15px] text-[#4a3d30]">Set up the Confirm and Reject buttons on your phone</span></span><span className="text-base font-bold text-[#c4431c]">Open →</span></Link>
     </div>
   )
 }

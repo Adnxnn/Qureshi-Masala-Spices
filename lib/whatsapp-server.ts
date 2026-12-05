@@ -3,6 +3,7 @@ import 'server-only'
 import type { Database, PlaceOrderPayload } from '@/types'
 import { formatWeight } from './product-utils'
 import { formatOrderNumber } from './order-number'
+import { createAdminSupabaseClient } from './supabaseAdmin'
 
 type NewOrderAlertInput = {
   order: Database['public']['Tables']['orders']['Row']
@@ -37,6 +38,21 @@ function buildProductSummary(formData: PlaceOrderPayload) {
       return `${item.product.name} (${formatWeight(item.variant.weight_grams)}) x ${item.quantity} = ₹${lineTotal}`
     })
     .join('; ')
+}
+
+// Which template the order alert uses: the one chosen by "Set up WhatsApp
+// for me" (saved in site_config), else the Vercel setting, else the default.
+export async function getAlertTemplate(): Promise<{ name: string; language: string }> {
+  try {
+    const { data } = await (createAdminSupabaseClient() as any).from('site_config').select('value').eq('key', 'whatsapp_setup').maybeSingle()
+    if (data?.value?.template_name) return { name: data.value.template_name, language: data.value.template_language || 'en_US' }
+  } catch {
+    // fall back below
+  }
+  return {
+    name: process.env.WHATSAPP_ORDER_TEMPLATE_NAME?.trim() || DEFAULT_TEMPLATE_NAME,
+    language: process.env.WHATSAPP_ORDER_TEMPLATE_LANGUAGE?.trim() || DEFAULT_TEMPLATE_LANGUAGE,
+  }
 }
 
 function whatsAppConfig() {
@@ -98,8 +114,7 @@ export function metaErrorMessage(raw: string) {
 export async function sendTestOrderAlert(): Promise<{ ok: boolean; error?: string }> {
   const { accessToken, phoneNumberId, adminNumber, graphApiVersion } = whatsAppConfig()
   if (!accessToken || !phoneNumberId || !adminNumber) return { ok: false, error: 'One of WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ADMIN_NUMBER is missing in Vercel.' }
-  const templateName = process.env.WHATSAPP_ORDER_TEMPLATE_NAME?.trim() || DEFAULT_TEMPLATE_NAME
-  const templateLanguage = process.env.WHATSAPP_ORDER_TEMPLATE_LANGUAGE?.trim() || DEFAULT_TEMPLATE_LANGUAGE
+  const { name: templateName, language: templateLanguage } = await getAlertTemplate()
   const sample = ['TEST-0000', 'Test customer', '+91 90000 00000', 'Test address, Bengaluru, 560001', 'Biryani Masala (200 g) x 1 = ₹150', '150', 'This is a test. Pressing the buttons will do nothing.']
   try {
     const response = await fetch(`https://graph.facebook.com/${graphApiVersion}/${phoneNumberId}/messages`, {
@@ -150,12 +165,7 @@ export async function sendNewOrderWhatsAppAlert({
   const graphApiVersion =
     process.env.WHATSAPP_GRAPH_API_VERSION?.trim() ||
     DEFAULT_GRAPH_API_VERSION
-  const templateName =
-    process.env.WHATSAPP_ORDER_TEMPLATE_NAME?.trim() ||
-    DEFAULT_TEMPLATE_NAME
-  const templateLanguage =
-    process.env.WHATSAPP_ORDER_TEMPLATE_LANGUAGE?.trim() ||
-    DEFAULT_TEMPLATE_LANGUAGE
+  const { name: templateName, language: templateLanguage } = await getAlertTemplate()
 
   const deliveryAddress = [
     formData.customer_address,

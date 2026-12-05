@@ -24,6 +24,7 @@ import {
   ClipboardList,
   Contact,
   Boxes,
+  MessageCircle,
   ExternalLink,
   Menu,
   X,
@@ -63,6 +64,7 @@ const iconMap = {
   ordersettings: ClipboardList,
   customers: Contact,
   inventory: Boxes,
+  whatsapp: MessageCircle,
 }
 
 export default function AdminSidebarClient({ navItems, roleLabel, email, canSearch }: AdminSidebarClientProps) {

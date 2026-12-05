@@ -1,29 +1,23 @@
 'use server'
 
 import { requireAdminContext } from './admin-auth'
+import { logActivity } from './activity'
+import { runWhatsAppSetup, type SetupStep } from './whatsapp-setup'
 import { sendTestOrderAlert } from './whatsapp-server'
 
-export type WhatsAppSetup = {
-  keys: Array<{ name: string; label: string; present: boolean }>
-  webhookUrl: string
-}
+const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.qmsfoods.in').replace(/\/$/, '')
 
-const KEYS: Array<[string, string]> = [
-  ['WHATSAPP_ACCESS_TOKEN', 'Access token (permanent, from Meta)'],
-  ['WHATSAPP_PHONE_NUMBER_ID', 'Phone number ID'],
-  ['WHATSAPP_ADMIN_NUMBER', 'Your own WhatsApp number (gets the alerts)'],
-  ['META_APP_SECRET', 'App secret (checks messages really come from Meta)'],
-  ['WHATSAPP_VERIFY_TOKEN', 'Verify token (any password you typed in Meta)'],
-]
-
-// Shows which WhatsApp keys are saved (never their values).
-export async function adminGetWhatsAppSetup(): Promise<WhatsAppSetup> {
-  await requireAdminContext('store_settings')
-  const site = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.qmsfoods.in').replace(/\/$/, '')
-  return {
-    keys: KEYS.map(([name, label]) => ({ name, label, present: Boolean(process.env[name]?.trim()) })),
-    webhookUrl: `${site}/api/whatsapp/webhook`,
-  }
+// Connects the website to WhatsApp using the keys saved in Vercel.
+export async function adminRunWhatsAppSetup(): Promise<{ steps: SetupStep[]; ready: boolean }> {
+  const { actor } = await requireAdminContext('store_settings')
+  const result = await runWhatsAppSetup(siteUrl())
+  await logActivity(actor, {
+    action: 'whatsapp_setup',
+    entityType: 'settings',
+    summary: result.ready ? 'Set up WhatsApp order alerts: everything is ready' : `Ran WhatsApp set-up: ${result.steps.filter((step) => !step.ok).map((step) => step.label).join(', ') || 'waiting'} still to do`,
+    after: result.steps.map(({ id, ok, warning }) => ({ id, ok, warning })),
+  })
+  return result
 }
 
 export async function adminSendWhatsAppTest(): Promise<{ ok: boolean; error?: string }> {

@@ -6,7 +6,7 @@ import type { Permission } from './permissions'
 export type AdminIconName =
   | 'dashboard' | 'products' | 'recipes' | 'orders' | 'promos' | 'homepage' | 'settings' | 'site'
   | 'team' | 'activity' | 'storefront' | 'pages' | 'media' | 'categories' | 'returns' | 'reports'
-  | 'ordersettings' | 'customers' | 'inventory'
+  | 'ordersettings' | 'customers' | 'inventory' | 'whatsapp'
 
 export type AdminNavItem = {
   href: string
@@ -54,6 +54,8 @@ export const ADMIN_NAV: AdminNavItem[] = [
 
   { group: 'Settings', href: '/admin/settings', label: 'Shop controls', hint: 'Open or close shop, pack sizes', icon: 'settings', permission: 'store_settings',
     steps: ['Switch "Taking orders" off to pause the shop.', 'Switch pack sizes (200 g, 500 g, 1 kg) on or off.', 'Press Save at the bottom.'] },
+  { group: 'Settings', href: '/admin/whatsapp', label: 'WhatsApp', hint: 'Order alerts on your phone', icon: 'whatsapp', permission: 'store_settings',
+    steps: ['Press "Set up WhatsApp for me". The website connects itself to Meta.', 'Press "Send me a test order" and tap Confirm on your phone.', 'After that, every new order comes to your WhatsApp with Confirm and Reject buttons.'] },
   { group: 'Settings', href: '/admin/order-settings', label: 'Order steps & invoice', hint: 'Order emails, invoice details', icon: 'ordersettings', permission: 'site_config',
     steps: ['Change the order steps and the emails customers get.', 'Fill in your GST and FSSAI numbers for invoices.', 'Press "Save draft", then "Publish".'] },
   { group: 'Settings', href: '/admin/site-settings', label: 'Shop settings', hint: 'Phone, email, minimum order', icon: 'site', permission: 'site_config',

@@ -80,6 +80,7 @@ export default async function AdminDashboard() {
     { label: 'Make a coupon or offer', hint: 'For example 10% off', href: '/admin/promotions', emoji: '🏷️', tint: '#efe6fb', permission: 'promos' as const },
     { label: 'Change homepage banner', hint: 'Pictures and words on the homepage', href: '/admin/storefront', emoji: '🖼️', tint: '#ddf3f7', permission: 'site_config' as const },
     { label: 'Pause or open the shop', hint: 'Shop controls', href: '/admin/settings', emoji: '⏯️', tint: '#fde8e6', permission: 'store_settings' as const },
+    { label: 'WhatsApp order alerts', hint: 'Confirm orders from your phone', href: '/admin/whatsapp', emoji: '💬', tint: '#e3f5e8', permission: 'store_settings' as const },
     { label: 'Change phone or email', hint: 'Contact details on the website', href: '/admin/site-settings', emoji: '☎️', tint: '#f5f1ea', permission: 'site_config' as const },
   ].filter((task) => can(actor.role, task.permission))
 
