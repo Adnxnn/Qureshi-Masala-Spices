@@ -54,13 +54,16 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
     <div className={styles.container}>
       <Link href="/shop" className={styles.back}><ArrowLeft size={16} /> Back to all spices</Link>
       <div className={styles.layout}>
+        <div className={styles.mediaColumn}>
         <div className={styles.gallery}>
           <div className={styles.halo} aria-hidden="true" />
           <FavoriteButton productId={product.id} productName={product.name} className={styles.favoriteButton} />
           {gallery.length ? <Image key={gallery[mediaIndex]} src={gallery[mediaIndex] ?? gallery[0]} alt={`${product.name}, photo ${mediaIndex + 1}`} fill priority sizes="(max-width: 767px) 90vw, 45vw" className={styles.pack} /> : <ShoppingBag size={72} aria-label="Product image unavailable" />}
           <span className={styles.galleryLabel}>QMS</span>
         </div>
-        <div><ProductThumbnails images={gallery} selected={mediaIndex} onSelect={setMediaIndex} name={product.name} /><ProductMedia videoUrl={product.video_url} name={product.name} /></div>
+        <ProductThumbnails images={gallery} selected={mediaIndex} onSelect={setMediaIndex} name={product.name} />
+        <ProductMedia videoUrl={product.video_url} name={product.name} />
+        </div>
         <div className={styles.details}>
           <p className={styles.eyebrow}>{productUseLabel(product)}</p>
           <h1>{product.name}</h1>

@@ -138,3 +138,68 @@
 .favoriteButton[aria-pressed=true] { background: var(--qms-chilli); border-color: var(--qms-ink); }
 .sticky { background: #fbf5eaf7; border-top: 3px solid var(--qms-ink); }
 @media (max-width: 767px) { .gallery { box-shadow: 4px 4px 0 var(--qms-ink); border-radius: 20px; } }
+/* Product page layout v2: photo column (sticky on laptops) + details column. */
+.page { padding: 20px 0 64px; }
+.container { width: min(1240px, calc(100% - 48px)); }
+.back { font-weight: 600; color: var(--qms-ink); }
+.back:hover { color: var(--qms-chilli); }
+.layout { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: clamp(32px, 4.5vw, 72px); align-items: start; }
+.mediaColumn { min-width: 0; }
+.gallery { width: 100%; }
+.details { min-width: 0; padding-top: 6px; }
+.details h1 { margin-bottom: 16px; }
+.eyebrow { display: inline-block; width: fit-content; padding: 5px 12px; border: 2px solid var(--qms-ink); border-radius: 999px; background: var(--qms-turmeric); color: var(--qms-ink); font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.description { font-size: 16px; line-height: 1.7; max-width: 58ch; }
+.atGlance { margin: 4px 0 22px; }
+.price { padding: 14px 0 4px; border-top: 2px dashed #22170f2e; }
+.price del { color: #8a7563; }
+.availability { margin: 6px 0 20px; font-size: 14px; }
+.sizes legend { font-weight: 800; font-size: 15px; }
+.sizes span { font-weight: 800; }
+.sizes small { color: #6d5848; }
+.purchase { align-items: stretch; gap: 12px; }
+.purchase > button, .checkout { min-height: 54px; font-size: 15px; }
+.quantity { min-height: 54px; }
+.quantity output { font-weight: 800; font-size: 18px; }
+.checkout { margin-top: 2px; }
+.feedback { font-weight: 700; }
+.orderNote { border-radius: 16px; box-shadow: 3px 3px 0 var(--qms-ink); }
+.orderNote p { color: #3d2c1f; }
+.orderNote strong { color: var(--qms-ink); }
+.recipePrompt { margin-top: 16px; border: 2px solid var(--qms-ink); border-radius: 16px; background: var(--qms-blush); box-shadow: 3px 3px 0 var(--qms-ink); color: var(--qms-ink); }
+.recipePrompt:hover { background: #f9e5d4; }
+.recipePrompt small { color: var(--qms-chilli); }
+.recipePrompt strong { font-weight: 800; }
+.recipePrompt em, .recipePrompt > svg { color: #6d5848; }
+.accordions { margin-top: 18px; border-top: 2px solid var(--qms-ink); }
+.accordions details { border-bottom: 2px dashed #22170f2e; }
+.accordions summary { font-weight: 700; font-size: 16px; }
+.accordions p { color: #4d3b2d; }
+.accordions a { color: var(--qms-chilli); font-weight: 700; }
+.recipeSection { margin-top: 64px; padding-top: 40px; border-top: 3px solid var(--qms-ink); }
+.recipeSection h2, .more h2 { font-weight: 800; letter-spacing: -.03em; }
+.recipeImage { border-bottom: 2px solid var(--qms-ink); }
+.recipeText small { color: var(--qms-chilli); font-weight: 700; }
+.more { margin-top: 56px; padding: 28px 32px; border: 2px solid var(--qms-ink); border-radius: 22px; background: var(--qms-turmeric); box-shadow: var(--qms-sticker); }
+@media (min-width: 768px) {
+  .mediaColumn { position: sticky; top: 108px; }
+  .gallery { aspect-ratio: 1 / 1; max-height: calc(100vh - 170px); }
+}
+@media (max-width: 1023px) and (min-width: 768px) {
+  .layout { grid-template-columns: 1fr 1fr; gap: 32px; }
+  .details h1 { font-size: 36px; }
+}
+@media (max-width: 767px) {
+  .container { width: calc(100% - 32px); }
+  .layout { grid-template-columns: 1fr; }
+  .more { padding: 22px; box-shadow: 3px 3px 0 var(--qms-ink); }
+  .orderNote, .recipePrompt { box-shadow: 2px 2px 0 var(--qms-ink); }
+}
+/* Buttons on the product page beat the global .customer-site rules. */
+.page.page :global(.royal-button) { background: var(--qms-chilli); color: #fff4e0; border: 2px solid var(--qms-ink); border-radius: 12px; box-shadow: var(--qms-sticker); font-weight: 800; }
+.page.page :global(.royal-button):hover:not(:disabled) { background: var(--qms-chilli-dark); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--qms-ink); }
+.page.page :global(.royal-button):active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--qms-ink); }
+.page.page :global(.royal-button-secondary) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 12px 20px; background: #fff; color: var(--qms-ink); border: 2px solid var(--qms-ink); border-radius: 12px; font-weight: 800; font-size: 15px; opacity: 1; }
+.page.page :global(.royal-button-secondary):hover:not(:disabled) { background: var(--qms-turmeric); color: var(--qms-ink); }
+.page.page button:disabled { opacity: .5; }
+.feedback:empty { min-height: 8px; margin-block: 4px; }

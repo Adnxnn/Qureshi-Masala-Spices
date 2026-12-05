@@ -14,7 +14,7 @@ export function ProductThumbnails({ images, selected, onSelect, name }: { images
           onClick={() => onSelect(index)}
           aria-pressed={selected === index}
           aria-label={`Show photo ${index + 1} of ${images.length}`}
-          className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-[10px] border bg-black/20 ${selected === index ? 'border-[#d9ba79]' : 'border-white/15 hover:border-white/40'}`}
+          className={`relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[12px] border-2 bg-[#fff3d4] transition-shadow ${selected === index ? 'border-[#22170f] shadow-[3px_3px_0_#22170f]' : 'border-[#22170f33] hover:border-[#22170f]'}`}
         >
           <Image src={src} alt="" fill sizes="64px" className="object-contain p-1" />
         </button>
@@ -33,7 +33,7 @@ export default function ProductMedia({ videoUrl, name }: { videoUrl?: string | n
   if (!videoUrl) return null
   const id = youTubeId(videoUrl)
   return (
-    <div className="mt-4 overflow-hidden rounded-[14px] border border-white/10 bg-black">
+    <div className="mt-4 overflow-hidden rounded-[18px] border-2 border-[#22170f] bg-black shadow-[4px_4px_0_#22170f]">
       {id ? (
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${id}`}
@@ -46,7 +46,7 @@ export default function ProductMedia({ videoUrl, name }: { videoUrl?: string | n
       ) : /\.(mp4|webm)(\?|$)/i.test(videoUrl) ? (
         <video src={videoUrl} controls preload="metadata" className="aspect-video w-full" aria-label={`${name} video`} />
       ) : (
-        <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="block p-4 text-sm text-[#e2c78d] underline-offset-4 hover:underline">Watch the {name} video ↗</a>
+        <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="block bg-[#fff3d4] p-4 text-sm font-semibold text-[#9e3313] underline-offset-4 hover:underline">Watch the {name} video ↗</a>
       )}
     </div>
   )
