@@ -95,7 +95,7 @@ function emailShell(content: string) {
           <tr><td style="padding:30px 28px;">${content}</td></tr>
           <tr><td style="background:#faf7f2;border-top:1px solid #eee5d8;padding:20px 28px;text-align:center;color:#76695d;font-size:12px;line-height:1.6;">
             QMS<br>
-            Kodagu, Karnataka • connect@qureshismasalaspices.com
+            Kodagu, Karnataka • connect@qmsfoods.in
           </td></tr>
         </table>
       </td></tr>

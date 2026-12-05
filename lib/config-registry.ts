@@ -314,7 +314,7 @@ export const CONFIG_GROUPS = [
       gstin: '',
       fssai: '',
       phone: '',
-      email: 'Connect@qureshismasalaspices.com',
+      email: 'connect@qmsfoods.in',
       tax_note: 'Prices include all applicable taxes.',
       footer_note: 'Thank you for cooking with QMS.',
     },
@@ -388,7 +388,7 @@ export const CONFIG_GROUPS = [
       minimum_order_amount: 299,
       payment_window_minutes: 30,
       whatsapp_number: '918762117816',
-      contact_email: 'Connect@qureshismasalaspices.com',
+      contact_email: 'connect@qmsfoods.in',
       instagram_url: 'https://www.instagram.com/qureshis_masala',
     },
   },
@@ -434,6 +434,10 @@ export function getConfigGroup(key: string): ConfigGroup | undefined {
 
 // Fill missing fields from defaults; drop unknown fields. Fixed lists
 // (homepage sections) always contain every known item exactly once.
+// The old contact address (before the move to qmsfoods.in). Any setting still
+// saved with it shows the new address instead.
+const OLD_CONTACT_EMAIL = /^connect@qureshismasalaspices\.com$/i
+
 export function withDefaults(group: ConfigGroup, value: unknown): Record<string, unknown> {
   const source = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   const result: Record<string, unknown> = {}
@@ -443,7 +447,7 @@ export function withDefaults(group: ConfigGroup, value: unknown): Record<string,
       const list = Array.isArray(raw) ? raw : []
       result[field.name] = field.fixedItems ? completeFixedList(list, group.defaults[field.name] as any[]) : list
     } else {
-      result[field.name] = raw
+      result[field.name] = typeof raw === 'string' && OLD_CONTACT_EMAIL.test(raw.trim()) ? 'connect@qmsfoods.in' : raw
     }
   }
   return result
