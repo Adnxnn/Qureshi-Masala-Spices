@@ -37,7 +37,7 @@ export default async function Image({ params }: { params: { slug: string } }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${SITE_URL}/images/email/qms-logo.png`} alt="" width={150} height={70} />
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 26, color: '#c4431c' }}>{kicker} {line}</div>
+              <div style={{ fontSize: 26, color: '#c4431c' }}>{`${kicker} ${line}`}</div>
               <div style={{ marginTop: 6, fontSize: name.length > 28 ? 46 : 56, color: '#1f1a14', letterSpacing: -1 }}>{name}</div>
             </div>
             <div style={{ display: 'flex', padding: '12px 22px', borderRadius: 999, background: '#c4431c', color: '#ffffff', fontSize: 26 }}>qmsfoods.in</div>
