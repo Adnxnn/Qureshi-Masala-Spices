@@ -77,7 +77,7 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
           <p className={styles.eyebrow}>{combo ? kicker || 'Combo Mania' : productUseLabel(product)}</p>
           <div className={styles.titleRow}>
             <h1>{titleArt ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={titleArt} alt={product.name} className={styles.titleArt} /></> : product.name}</h1>
-            <ShareButton path={`/product/${product.slug}`} title={product.name} text={`${product.name} from QMS`} className={styles.shareButton} label="Share" showLabel />
+            <ShareButton path={`/product/${product.slug}`} title={product.name} text={combo ? `Check out the ${product.name} from QMS: 4 masalas in one box!` : `Check out this masala: ${product.name} from QMS, one of our favourites!`} className={styles.shareButton} label="Share" showLabel />
           </div>
           <p className={styles.description}>{product.description}</p>
           <div className={styles.atGlance} aria-label="Product overview"><span>Made for <strong>{product.short_description || product.name}</strong></span><span>Pack choices <strong>{product.variants.length ? product.variants.map(item => variantLabel(item)).join(' · ') : 'Combo box (details coming soon)'}</strong></span></div>

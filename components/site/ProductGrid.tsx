@@ -53,7 +53,7 @@ function ProductCard({ product, comboCategoryIds = [] }: { product: Product; com
   return (
     <article className={`${styles.productCard} ${combo ? styles.comboCard : ''}`}>
       <FavoriteButton productId={product.id} productName={product.name} className={styles.favoriteButton} />
-      <ShareButton path={href} title={product.name} text={`${product.name} from QMS`} className={styles.shareButton} />
+      <ShareButton path={href} title={product.name} text={combo ? `Check out the ${product.name} from QMS: 4 masalas in one box!` : `Check out this masala: ${product.name} from QMS, one of our favourites!`} className={styles.shareButton} />
       {combo ? (
         <Link href={href} className={styles.comboImage} aria-label={`Explore ${product.name}`}>
           {/* The whole picture at its own shape: never cropped. */}
