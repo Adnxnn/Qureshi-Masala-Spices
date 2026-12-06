@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { getProductBySlug, getPublicRecipes } from '@/lib/actions'
 import ProductDetailClient from '@/components/site/ProductDetailClient'
 import { isSoldOut } from '@/lib/stock'
+import { getSiteConfig } from '@/lib/site-config-server'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,15 +25,19 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
     notFound()
   }
 
-  const recipes = await getPublicRecipes().catch(() => [])
+  const [recipes, returns] = await Promise.all([getPublicRecipes().catch(() => []), getSiteConfig('returns').catch(() => null)])
   const relatedRecipes = recipes.filter((recipe: any) => recipe.recipe_products?.some((item: any) => item.product_id === product.id || item.products?.id === product.id)).slice(0, 3).map((recipe: any) => ({ name: recipe.name as string, slug: recipe.slug as string, image: recipe.thumbnail_url as string | null, time: recipe.total_time as number | null }))
   const offer = product.variants[0]
+  // Return policy for Google, taken from Admin -> Returns & exchanges.
+  const returnPolicy = returns?.enabled
+    ? { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: Number(returns.window_days) || 7, returnMethod: 'https://schema.org/ReturnByMail', merchantReturnLink: 'https://www.qmsfoods.in/terms#returns' }
+    : { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted', merchantReturnLink: 'https://www.qmsfoods.in/terms#returns' }
   const schema = {
     '@context': 'https://schema.org', '@type': 'Product', name: product.name,
     description: product.description,
     image: product.image_url ? new URL(product.image_url, 'https://www.qmsfoods.in').href : undefined,
     brand: { '@type': 'Brand', name: "QMS" },
-    offers: offer ? { '@type': 'Offer', priceCurrency: 'INR', price: offer.price, availability: !isSoldOut(product) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: `https://www.qmsfoods.in/product/${product.slug}` } : undefined,
+    offers: offer ? { '@type': 'Offer', priceCurrency: 'INR', price: offer.price, availability: !isSoldOut(product) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: `https://www.qmsfoods.in/product/${product.slug}`, hasMerchantReturnPolicy: returnPolicy } : undefined,
   }
 
   return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} /><ProductDetailClient product={product} relatedRecipes={relatedRecipes} /></>
