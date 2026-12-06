@@ -1,0 +1,36 @@
+/* Crossed warning ribbons. Sizes follow the picture box (container units),
+   and the angle follows its shape so the ribbons always run corner to corner. */
+.root { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; container-type: size; border-radius: inherit; --oos-angle: 38deg; --oos-size: 70px; --oos-gold: #d8a93b; --oos-gold-dark: #b8892c; }
+@supports (width: 1cqmin) { .root { --oos-size: 100cqmin; } }
+@supports (rotate: atan2(1px, 1px)) { .root { --oos-angle: atan2(100cqh, 100cqw); } }
+
+.veil { position: absolute; inset: 0; background: rgba(20, 16, 10, .16); }
+
+.ribbon {
+  --oos-h: calc(var(--oos-size) * .125);
+  position: absolute; left: 50%; top: 50%;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  width: calc(100cqw + 100cqh); height: var(--oos-h);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, .28) 100%),
+    linear-gradient(90deg, #141210 0%, #1d1a16 50%, #141210 100%);
+  border-block: max(1px, calc(var(--oos-size) * .006)) solid var(--oos-gold);
+  box-shadow: 0 calc(var(--oos-size) * .018) calc(var(--oos-size) * .05) rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(216, 169, 59, .18);
+}
+/* Fine hazard stripes along both edges. */
+.ribbon::before, .ribbon::after {
+  content: ''; position: absolute; left: 0; right: 0; height: calc(var(--oos-h) * .1);
+  background: repeating-linear-gradient(135deg, var(--oos-gold-dark) 0 .38em, #141210 .38em .76em);
+  font-size: calc(var(--oos-size) * .04); opacity: .9;
+}
+.ribbon::before { top: 0; }
+.ribbon::after { bottom: 0; }
+.under { transform: translate(-50%, -50%) rotate(var(--oos-angle)); }
+.over { transform: translate(-50%, -50%) rotate(calc(var(--oos-angle) * -1)); box-shadow: 0 calc(var(--oos-size) * .03) calc(var(--oos-size) * .07) rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(216, 169, 59, .18); }
+
+.track { display: flex; align-items: center; justify-content: center; flex: none; gap: .8em; white-space: nowrap; font-family: var(--font-body, system-ui, sans-serif); font-weight: 800; text-transform: uppercase; letter-spacing: .2em; line-height: 1; color: #efd9a0; font-size: 12px; text-shadow: 0 1px 0 rgba(0, 0, 0, .6); }
+@supports (width: 1cqmin) { .track { font-size: calc(var(--oos-size) * .05); } }
+.word { display: inline-flex; align-items: center; gap: .9em; }
+.word::after { content: ''; width: .34em; height: .34em; background: var(--oos-gold); transform: rotate(45deg); flex: none; }
+
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

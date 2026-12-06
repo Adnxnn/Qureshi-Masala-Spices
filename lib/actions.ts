@@ -10,6 +10,7 @@ import { sendOrderEmails, sendOrderStatusEmail } from './order-emails'
 import { sendLowStockAlerts } from './inventory-alerts'
 import { ensureComboMania } from './combo-seed'
 import { attachBundles, comboSlugs, isCombo, COMBO_WEIGHT } from './combos'
+import { isMarkedOutOfStock } from './stock'
 import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
@@ -644,19 +645,24 @@ export async function placeOrder(
     if (productsError || !products || products.length !== productIds.length || products.some(product => !isVisibleProduct(product))) {
       return { success: false, error: 'A product in your bag is no longer available. Please refresh your bag.' }
     }
+    // Admin switched it to "Out of stock".
+    const markedOut = products.find(product => isMarkedOutOfStock(product))
+    if (markedOut) {
+      return { success: false, error: `${markedOut.name} is out of stock right now. Please remove it from your bag.` }
+    }
     // Combos: load the packs inside. Their stock is taken when the combo is ordered.
     const comboParts = new Map<string, Product[]>()
     const partSlugs = Array.from(new Set(products.filter(product => isCombo(product)).flatMap(product => comboSlugs(product))))
     if (partSlugs.length) {
       const { data: rawParts } = await adminSupabase
         .from('products')
-        .select('id, name, slug, variants, stock_qty, stock_mode, is_active, archived_at, publish_at, unpublish_at, category_ids')
+        .select('id, name, slug, attributes, variants, stock_qty, stock_mode, is_active, archived_at, publish_at, unpublish_at, category_ids')
         .in('slug', partSlugs)
       const parts = (rawParts ?? []) as unknown as Product[]
       for (const combo of products.filter(product => isCombo(product))) {
         const inside = comboSlugs(combo).map(slug => parts.find(part => part.slug === slug))
         if (inside.length === 0) continue
-        if (inside.some(part => !part || !isVisibleProduct(part) || part.stock_qty <= 0)) {
+        if (inside.some(part => !part || !isVisibleProduct(part) || part.stock_qty <= 0 || isMarkedOutOfStock(part))) {
           return { success: false, error: `${combo.name} is not available right now because one of its packs is sold out. Please remove it from your bag.` }
         }
         comboParts.set(combo.id, inside as Product[])

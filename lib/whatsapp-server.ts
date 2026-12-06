@@ -4,6 +4,7 @@ import type { Database, PlaceOrderPayload } from '@/types'
 import { formatWeight } from './product-utils'
 import { formatOrderNumber } from './order-number'
 import { createAdminSupabaseClient } from './supabaseAdmin'
+import { claimOrderConfirmation, releaseOrderConfirmation } from './whatsapp-inbox-store'
 
 type NewOrderAlertInput = {
   order: Database['public']['Tables']['orders']['Row']
@@ -148,7 +149,7 @@ export async function sendTestOrderAlert(): Promise<TestAlertResult> {
   }
 }
 
-export async function sendNewOrderWhatsAppAlert({
+async function sendOwnerOrderAlert({
   order,
   formData,
 }: NewOrderAlertInput): Promise<boolean> {
@@ -249,4 +250,76 @@ export async function sendNewOrderWhatsAppAlert({
     console.error(`[WhatsApp alert] Failed for order ${order.id}:`, error)
     return false
   }
+}
+
+// Phone numbers saved at checkout are usually 10 digit Indian numbers.
+export function normaliseCustomerPhone(value: unknown): string | null {
+  let digits = digitsOnly(String(value ?? ''))
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1)
+  if (digits.length === 10) digits = '91' + digits
+  return digits.length >= 11 && digits.length <= 15 ? digits : null
+}
+
+// The approved "order received" template, saved by "Set up WhatsApp for me".
+let receivedTemplateCache: { at: number; value: { name: string; language: string } | null } | null = null
+async function getReceivedTemplate() {
+  if (receivedTemplateCache && Date.now() - receivedTemplateCache.at < 5 * 60_000) return receivedTemplateCache.value
+  const { data } = await (createAdminSupabaseClient() as any).from('site_config').select('value').eq('key', 'whatsapp_setup').maybeSingle()
+  const value = data?.value?.received_template_name ? { name: String(data.value.received_template_name), language: String(data.value.received_template_language || 'en_US') } : null
+  receivedTemplateCache = { at: Date.now(), value }
+  return value
+}
+
+// Business-initiated order confirmation to the customer. Must use an approved
+// UTILITY template (no free text outside the 24-hour window). Sent at most once
+// per order and never throws.
+export async function sendCustomerOrderConfirmation(
+  order: { id: string; order_number?: number | string | null },
+  phone: unknown,
+): Promise<boolean> {
+  let claimed = false
+  try {
+    const { accessToken, phoneNumberId, graphApiVersion } = whatsAppConfig()
+    const to = normaliseCustomerPhone(phone)
+    if (!accessToken || !phoneNumberId || !to) return false
+    const template = await getReceivedTemplate()
+    if (!template) return false // not created/approved yet: send nothing
+    claimed = await claimOrderConfirmation(order.id)
+    if (!claimed) return false
+    const orderLabel = order.order_number ? `#${order.order_number}` : formatOrderNumber(order as any)
+    const response = await fetch(`https://graph.facebook.com/${graphApiVersion}/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to,
+        type: 'template',
+        template: { name: template.name, language: { code: template.language }, components: [{ type: 'body', parameters: [{ type: 'text', text: orderLabel }] }] },
+      }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!response.ok) {
+      console.error(`[WhatsApp customer confirmation] Meta rejected order ${order.id}: ${response.status} ${(await response.text()).slice(0, 400)}`)
+      await releaseOrderConfirmation(order.id).catch(() => undefined)
+      return false
+    }
+    return true
+  } catch (error) {
+    console.error(`[WhatsApp customer confirmation] Failed for order ${order.id}:`, error)
+    if (claimed) await releaseOrderConfirmation(order.id).catch(() => undefined)
+    return false
+  }
+}
+
+// Called wherever a new order is placed (pay-later at checkout, prepaid once
+// payment is confirmed): alerts the owner and confirms to the customer.
+export async function sendNewOrderWhatsAppAlert(input: NewOrderAlertInput): Promise<boolean> {
+  const [ownerAlert] = await Promise.all([
+    sendOwnerOrderAlert(input),
+    sendCustomerOrderConfirmation(input.order, input.formData?.customer_phone ?? (input.order as any).customer_phone).catch(() => false),
+  ])
+  return ownerAlert
 }

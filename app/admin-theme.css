@@ -42,11 +42,13 @@
 .admin-panel .bg-gold\/5{background-color:#fdf1d8}
 .admin-panel .bg-green-500\/10{background-color:#e3f5e8}
 .admin-panel .bg-green-500\/15{background-color:#e3f5e8}
+.admin-panel .bg-green-500\/20{background-color:#e3f5e8}
 .admin-panel .bg-green-500\/40{background-color:#e3f5e8}
 .admin-panel .bg-orange-500\/15{background-color:#fde9dc}
 .admin-panel .bg-purple-500\/15{background-color:#efe6fb}
 .admin-panel .bg-red-500\/10{background-color:#fde8e6}
 .admin-panel .bg-red-500\/15{background-color:#fde8e6}
+.admin-panel .bg-red-500\/20{background-color:#fde8e6}
 .admin-panel .bg-white\/10{background-color:#efe9df}
 .admin-panel .bg-white\/5{background-color:#f7f3ec}
 .admin-panel .bg-white\/95{background-color:#e6ded1}
@@ -123,6 +125,7 @@
 .admin-panel .text-red-300{color:#b42318}
 .admin-panel .text-red-300\/80{color:#b42318}
 .admin-panel .text-red-400{color:#b42318}
+.admin-panel .text-red-700{color:#b42318}
 .admin-panel .text-white{color:#1f1a14}
 .admin-panel .text-white\/20{color:#8a7b6c}
 .admin-panel .text-white\/25{color:#8a7b6c}

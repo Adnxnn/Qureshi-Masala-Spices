@@ -7,6 +7,7 @@ import { cleanScalar } from './config-registry'
 import { slugify } from './page-blocks'
 import { createAdminSupabaseClient } from './supabaseAdmin'
 import type { Category, Product, ProductAttribute, ProductVariant } from '@/types'
+import { AVAILABILITY_LABEL, OUT_OF_STOCK_VALUE } from './stock'
 
 const db = () => createAdminSupabaseClient() as any
 const PRODUCT_TYPES = ['chicken', 'seafood', 'vegetarian', 'spice'] as const
@@ -17,6 +18,7 @@ type SaveResult<T = unknown> = { ok: true; data: T } | { ok: false; errors: Reco
 function refreshStorefront(slug?: string) {
   revalidatePath('/admin/products')
   revalidatePath('/shop')
+  revalidatePath('/combo-mania')
   revalidatePath('/')
   if (slug) revalidatePath(`/product/${slug}`)
 }
@@ -172,6 +174,22 @@ export async function adminSaveProduct(id: string, input: ProductInput): Promise
   refreshStorefront(payload.slug)
   if (before.slug !== payload.slug) revalidatePath(`/product/${before.slug}`)
   return { ok: true, data: data as Product }
+}
+
+// One-click "In stock / Out of stock" switch. Only the Availability fact
+// changes; stock numbers stay as they are.
+export async function adminSetProductAvailability(productId: string, outOfStock: boolean): Promise<{ ok: true; attributes: ProductAttribute[] }> {
+  const { actor } = await requireAdminContext('products')
+  const { data: before } = await db().from('products').select('id, name, slug, attributes').eq('id', productId).maybeSingle()
+  if (!before) throw new Error('Product not found.')
+  const rest = ((before.attributes ?? []) as ProductAttribute[]).filter((item) => String(item.label ?? '').trim().toLowerCase() !== AVAILABILITY_LABEL.toLowerCase())
+  const attributes = outOfStock ? [...rest, { label: AVAILABILITY_LABEL, value: OUT_OF_STOCK_VALUE }] : rest
+  const { error } = await db().from('products').update({ attributes }).eq('id', productId)
+  if (error) throw new Error('Could not save: ' + error.message)
+  await logActivity(actor, { action: 'update', entityType: 'product', entityId: productId, summary: 'Marked "' + before.name + '" as ' + (outOfStock ? 'out of stock' : 'in stock'), before: { attributes: before.attributes }, after: { attributes } })
+  refreshStorefront(before.slug)
+  revalidatePath('/combo-mania')
+  return { ok: true, attributes }
 }
 
 // New products start hidden with the standard three pack sizes.

@@ -3,12 +3,13 @@ import type { AdminActor } from './activity'
 import { formatOrderNumber } from './order-number'
 import { changeOrderStatus, OrderStatusError } from './order-status'
 import { getSiteConfig } from './site-config-server'
+import { isCommandListRequest, isOwnerCommand } from './whatsapp-inbox'
 import { createAdminSupabaseClient } from './supabaseAdmin'
 import type { OrderStatus } from '@/types'
 
 // What the shop owner can do from WhatsApp:
 // - press Confirm / Reject on a new-order alert
-// - type a command, e.g. "packed 1034", "1034 shipped", "status 1034", "orders", "help"
+// - type a command, e.g. "packed 1034", "1034 shipped", "status 1034", "orders", "commands"
 
 export const WHATSAPP_ACTOR: AdminActor = { id: '', email: 'WhatsApp (owner number)', role: 'owner' }
 
@@ -75,11 +76,11 @@ export async function applyOrderButton(orderId: string, action: 'confirm' | 'rej
 
 export async function runTextCommand(text: string): Promise<string | null> {
   const words = text.trim().replace(/\s+/g, ' ').split(' ')
-  const first = (words[0] ?? '').toLowerCase()
-  if (!first) return null
-  if (['help', '?', 'menu', 'commands', 'hi', 'hello'].includes(first)) return HELP_TEXT
-
-  if (['orders', 'pending', 'today', 'new'].includes(first) && words.length === 1) {
+  // Only clear commands are handled here. Everything else (greetings, the order
+  // text a customer sends, questions) returns null and gets the customer reply.
+  if (!isOwnerCommand(text)) return null
+  if (isCommandListRequest(text)) return HELP_TEXT
+  if (['orders', 'pending'].includes((words[0] ?? '').toLowerCase()) && words.length === 1) {
     const { data } = await (createAdminSupabaseClient() as any)
       .from('orders')
       .select('order_number, status, customer_name, total_amount')
@@ -91,7 +92,7 @@ export async function runTextCommand(text: string): Promise<string | null> {
   }
 
   // Find the order number and the action word in either order.
-  const numberIndex = words.findIndex((word) => /^(qms-?)?\d{3,10}$/i.test(word))
+  const numberIndex = words.findIndex((word) => /^(qms-?|#)?\d{3,10}$/i.test(word))
   if (numberIndex < 0) return null
   const orderNumber = Number(words[numberIndex].replace(/\D/g, ''))
   const others = words.filter((_, index) => index !== numberIndex)
@@ -107,7 +108,7 @@ export async function runTextCommand(text: string): Promise<string | null> {
   }
 
   const status = statusFromWord(actionWord ?? '')
-  if (!status) return `I didn't understand "${actionWord}". Send "help" to see what I can do.`
+  if (!status) return `I didn't understand "${actionWord}". Send "commands" to see what I can do.`
 
   const flow = await getSiteConfig('order_flow')
   const stage = flow.steps.find((step) => step.id === status)

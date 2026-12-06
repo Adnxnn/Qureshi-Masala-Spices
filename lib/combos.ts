@@ -10,6 +10,7 @@
 // A combo has one price row (variant) whose weight is COMBO_WEIGHT; that
 // number only identifies the combo row and is shown as "combo of 4".
 import type { ComboItem, Product } from '@/types'
+import { AVAILABILITY_LABEL, isMarkedOutOfStock } from './stock'
 export const COMBO_TAG = 'combo'
 export const COMBO_CATEGORY_SLUG = 'combo-mania'
 export const NAME_PICTURE_LABEL = 'Name picture'
@@ -17,7 +18,7 @@ export const COMBO_PACKS_LABEL = 'Combo packs'
 export const COMBO_TYPE_LABEL = 'Combo type'
 export const COMBO_WEIGHT = 1
 export const COMBO_SIZE = 4
-const HIDDEN_LABELS = [NAME_PICTURE_LABEL, COMBO_PACKS_LABEL, COMBO_TYPE_LABEL].map((label) => label.toLowerCase())
+const HIDDEN_LABELS = [NAME_PICTURE_LABEL, COMBO_PACKS_LABEL, COMBO_TYPE_LABEL, AVAILABILITY_LABEL].map((label) => label.toLowerCase())
 // Only our own pictures or uploads to our storage (next/image allows these).
 const SAFE_IMAGE = /^\/images\/[^"<>\\]+$|^https:\/\/[a-z0-9]{20}\.supabase\.co\/storage\/v1\/object\/public\/[^"<>\\\s]+$/
 export function isCombo(product: Pick<Product, 'tags' | 'category_ids'>, comboCategoryIds: string[] = []) {
@@ -47,7 +48,7 @@ export function comboHasFish(product: Pick<Product, 'bundle' | 'attributes'>) {
   const slugs = product.bundle?.length ? product.bundle.map((item) => item.slug) : comboSlugs(product)
   return slugs.some((slug) => slug.startsWith('fish-'))
 }
-type StockSource = Pick<Product, 'id' | 'slug' | 'name' | 'image_url' | 'stock_qty' | 'is_active'> & { archived_at?: string | null }
+type StockSource = Pick<Product, 'id' | 'slug' | 'name' | 'image_url' | 'stock_qty' | 'is_active'> & { archived_at?: string | null; attributes?: Product['attributes'] }
 // Adds `bundle` to each combo and caps its stock at the lowest stock of the
 // packs inside, so a combo sells out as soon as one of its packs does.
 // `pool` must contain the products inside (all active products is fine).
@@ -59,10 +60,11 @@ export function attachBundles<T extends Product>(products: T[], pool: StockSourc
     if (slugs.length === 0) return product
     const bundle: ComboItem[] = slugs.map((slug) => {
       const item = bySlug.get(slug)
-      const stock = item && item.is_active && !item.archived_at ? Math.max(0, Number(item.stock_qty) || 0) : 0
+      const stock = item && item.is_active && !item.archived_at && !isMarkedOutOfStock(item) ? Math.max(0, Number(item.stock_qty) || 0) : 0
       return { id: item?.id ?? '', slug, name: item?.name ?? slug.replace(/-/g, ' '), image_url: item?.image_url ?? '', stock }
     })
     const lowest = Math.min(...bundle.map((item) => (item.id ? item.stock : 0)))
+    if (isMarkedOutOfStock(product)) return { ...product, bundle, stock_qty: 0 }
     return { ...product, bundle, stock_qty: Math.max(0, Math.min(Number(product.stock_qty) || 0, lowest)) }
   })
 }

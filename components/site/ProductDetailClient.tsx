@@ -14,6 +14,7 @@ import ShareButton from './ShareButton'
 import { useSiteConfig } from '@/lib/site-config-client'
 import { COMBO_SIZE, comboType, isCombo, namePicture, visibleAttributes } from '@/lib/combos'
 import ProductMedia, { ProductThumbnails } from './ProductMedia'
+import OutOfStockOverlay from './OutOfStockOverlay'
 import { isSoldOut, quantityInCart, variantLabel, variantStock } from '@/lib/stock'
 import styles from './ProductDetail.module.css'
 
@@ -68,6 +69,7 @@ export default function ProductDetailClient({ product, relatedRecipes = [] }: { 
           <div className={styles.halo} aria-hidden="true" />
           <FavoriteButton productId={product.id} productName={product.name} className={styles.favoriteButton} />
           {gallery.length ? (combo ? <Image key={gallery[mediaIndex]} src={gallery[mediaIndex] ?? gallery[0]} alt={`${product.name}, photo ${mediaIndex + 1}`} width={0} height={0} priority sizes="(max-width: 767px) 92vw, 52vw" style={{ width: '100%', height: 'auto' }} className={styles.comboPack} /> : <Image key={gallery[mediaIndex]} src={gallery[mediaIndex] ?? gallery[0]} alt={`${product.name}, photo ${mediaIndex + 1}`} fill priority sizes="(max-width: 767px) 90vw, 45vw" className={styles.pack} /> ) : <ShoppingBag size={72} aria-label="Product image unavailable" />}
+          {isSoldOut(product) && !priceSoon && <OutOfStockOverlay />}
           <span className={styles.galleryLabel}>QMS</span>
         </div>
         <ProductThumbnails images={gallery} selected={mediaIndex} onSelect={setMediaIndex} name={product.name} />

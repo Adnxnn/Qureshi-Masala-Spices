@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Plus, ShoppingBag } from 'lucide-react'
 import { useCart } from '@/lib/cart'
 import { useCartNotifications } from '@/lib/cart-notifications'
 import { COMBO_SIZE, comboType } from '@/lib/combos'
+import OutOfStockOverlay from './OutOfStockOverlay'
 import { isSoldOut, remainingStock, variantStock } from '@/lib/stock'
 import type { Product, ProductVariant } from '@/types'
 import styles from './SpotlightCarousel.module.css'
@@ -64,12 +65,13 @@ function Slide({ product, variant, active, index, onFocusSlide }: { product: Pro
             {product.image_url ? <Image src={product.image_url} alt={product.name} width={1800} height={660} sizes="(max-width: 639px) 88vw, 560px" className={styles.comboImg} /> : <ShoppingBag size={56} aria-hidden="true" />}
             {product.badge && <span className={styles.ribbon}>{product.badge}</span>}
             <span className={styles.stamp}>{bundle.length || COMBO_SIZE} in 1</span>
+            {soldOut && <OutOfStockOverlay />}
           </Link>
         ) : (
           <Link href={href} className={styles.art} style={{ ['--accent' as string]: product.accent_color || '#f2b53a' }} tabIndex={active ? 0 : -1} aria-label={`Explore ${product.name}`}>
             {product.image_url ? <Image src={product.image_url} alt={product.name} fill sizes="(max-width: 639px) 78vw, 320px" className={styles.packImg} /> : <ShoppingBag size={56} aria-hidden="true" />}
             {product.badge && <span className={styles.ribbon}>{product.badge}</span>}
-            {soldOut && <span className={styles.soldBadge}>Sold out</span>}
+            {soldOut && <OutOfStockOverlay />}
           </Link>
         )}
         <div className={styles.body}>

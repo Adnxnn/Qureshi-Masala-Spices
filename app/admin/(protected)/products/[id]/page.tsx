@@ -13,9 +13,11 @@ import {
   adminListCategories,
   adminSaveProduct,
 } from '@/lib/product-actions'
+import AvailabilityToggle from '@/components/admin/AvailabilityToggle'
 import { ScalarInput, inputClass } from '@/components/admin/ConfigFields'
 import { adminGetProducts } from '@/lib/admin-actions'
 import { COMBO_PACKS_LABEL, COMBO_SIZE, COMBO_TAG, COMBO_TYPE_LABEL, COMBO_WEIGHT, NAME_PICTURE_LABEL, isCombo } from '@/lib/combos'
+import { AVAILABILITY_LABEL, OUT_OF_STOCK_VALUE } from '@/lib/stock'
 import type { Category, Product, ProductAttribute, ProductVariant } from '@/types'
 
 const BADGES = ['', 'Bestseller', 'New Arrival', 'Special Offer', 'Limited Edition', 'Popular', 'Chicken Special', 'Seafood Special', 'Value Combo']
@@ -104,6 +106,8 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
   const chosenProducts = comboPackSlugs.map((slug) => allProducts.find((item) => item.slug === slug))
   const hasAllChosen = comboPackSlugs.length > 0 && chosenProducts.every((item) => item && (item.variants ?? []).length > 0)
   const separateTotal = hasAllChosen ? chosenProducts.reduce((sum, item) => sum + Math.min(...(item!.variants ?? []).map((variant) => Number(variant.price) || 0)), 0) : 0
+  const outOfStock = attributes.some((item) => attrKey(item, AVAILABILITY_LABEL) && item.value.trim().toLowerCase() === OUT_OF_STOCK_VALUE)
+  const setOutOfStock = (value: boolean) => setHiddenFact(AVAILABILITY_LABEL, value ? OUT_OF_STOCK_VALUE : '')
   const isNamePicture = (item: ProductAttribute) => item.label.trim().toLowerCase() === NAME_PICTURE_LABEL.toLowerCase()
   const namePictureValue = attributes.find(isNamePicture)?.value ?? ''
   const setNamePicture = (url: string) => {
@@ -171,6 +175,11 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
 
       <section className={section} aria-labelledby="basics">
         <h2 id="basics" className="mb-3 text-lg font-semibold text-white">Main details</h2>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <span className="text-sm text-white/90">Availability</span>
+          <AvailabilityToggle name={product.name || 'this product'} outOfStock={outOfStock} onChange={setOutOfStock} />
+          <span className="text-xs text-white/45">Out of stock puts a banner on the pictures and stops buying. Stock numbers are kept.</span>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="p-name" className="mb-1.5 block text-sm text-white/90">Product name</label>
@@ -365,7 +374,7 @@ export default function ProductEditor({ params }: { params: { id: string } }) {
         <p className="mb-3 text-xs text-white/45">Shown on the product page. For example: what is inside, how long it lasts, and how to store it.</p>
         <datalist id="attribute-suggestions">{ATTRIBUTE_SUGGESTIONS.map((label) => <option key={label} value={label} />)}</datalist>
         <div className="space-y-2">
-          {attributes.map((item, index) => [NAME_PICTURE_LABEL, COMBO_PACKS_LABEL, COMBO_TYPE_LABEL].some((label) => attrKey(item, label)) ? null : (
+          {attributes.map((item, index) => [NAME_PICTURE_LABEL, COMBO_PACKS_LABEL, COMBO_TYPE_LABEL, AVAILABILITY_LABEL].some((label) => attrKey(item, label)) ? null : (
             <div key={index} className="grid gap-2 rounded-[2px] border border-white/10 bg-black/30 p-3 sm:grid-cols-[200px_1fr_auto]">
               <div><input aria-label={`Fact ${index + 1} title`} list="attribute-suggestions" className={inputClass} maxLength={40} placeholder="Ingredients" value={item.label} onChange={(event) => setAttribute(index, { label: event.target.value })} /><FieldError message={errors[`attributes.${index}.label`]} /></div>
               <div><textarea aria-label={`Fact ${index + 1} text`} rows={2} className={inputClass} maxLength={500} value={item.value} onChange={(event) => setAttribute(index, { value: event.target.value })} /><FieldError message={errors[`attributes.${index}.value`]} /></div>

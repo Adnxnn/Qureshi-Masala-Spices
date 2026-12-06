@@ -7,8 +7,9 @@ import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
 import { Copy, Download, Loader2, Package, Plus, Upload } from 'lucide-react'
 import { adminGetProducts } from '@/lib/admin-actions'
-import { adminApplyProductImport, adminCreateProduct, adminDuplicateProduct, adminExportProductsCsv, adminListCategories, adminPreviewProductImport } from '@/lib/product-actions'
-import { isPerVariant, variantLabel } from '@/lib/stock'
+import AvailabilityToggle from '@/components/admin/AvailabilityToggle'
+import { adminApplyProductImport, adminCreateProduct, adminSetProductAvailability, adminDuplicateProduct, adminExportProductsCsv, adminListCategories, adminPreviewProductImport } from '@/lib/product-actions'
+import { isMarkedOutOfStock, isPerVariant, variantLabel } from '@/lib/stock'
 import type { Category, Product } from '@/types'
 
 type Filter = 'all' | 'visible' | 'hidden' | 'scheduled' | 'low' | 'archived'
@@ -75,6 +76,18 @@ export default function AdminProductsPage() {
     }
   }
 
+  async function setAvailability(product: Product, outOfStock: boolean) {
+    setBusy(`stock-${product.id}`)
+    try {
+      const result = await adminSetProductAvailability(product.id, outOfStock)
+      setProducts((list) => (list ?? []).map((item) => (item.id === product.id ? { ...item, attributes: result.attributes } : item)))
+      toast.success(outOfStock ? `"${product.name}" is now out of stock.` : `"${product.name}" is back in stock.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not change this. Please try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
   async function duplicate(product: Product) {
     setBusy(`dup-${product.id}`)
     try {
@@ -228,7 +241,8 @@ export default function AdminProductsPage() {
                     </span>
                   </span>
                 </Link>
-                <div className="flex shrink-0 gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <AvailabilityToggle name={product.name} outOfStock={isMarkedOutOfStock(product)} disabled={busy !== null} onChange={(value) => void setAvailability(product, value)} />
                   <Link href={`/admin/products/${product.id}`} className="flex min-h-11 items-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/80 hover:border-gold/50">Edit</Link>
                   <button type="button" aria-label={`Make a copy of ${product.name}`} disabled={busy !== null} onClick={() => void duplicate(product)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 px-4 text-sm text-white/70 hover:border-gold/50 disabled:opacity-50">
                     {busy === `dup-${product.id}` ? <Loader2 size={13} className="animate-spin" /> : <Copy size={13} />} Make a copy

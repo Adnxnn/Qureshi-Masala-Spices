@@ -4,12 +4,19 @@
 
 import type { CartItem, Product, ProductVariant } from '@/types'
 
+// Admin -> Products "In stock / Out of stock" switch. Stored as a hidden
+// product fact so no database change is needed; the stock numbers are kept.
+export const AVAILABILITY_LABEL = 'Availability'
+export const OUT_OF_STOCK_VALUE = 'out_of_stock'
+export function isMarkedOutOfStock(product: Pick<Product, 'attributes'>) {
+  return (product.attributes ?? []).some((item) => item.label.trim().toLowerCase() === AVAILABILITY_LABEL.toLowerCase() && item.value.trim().toLowerCase() === OUT_OF_STOCK_VALUE)
+}
 export function isPerVariant(product: Pick<Product, 'stock_mode'>) {
   return product.stock_mode === 'per_variant'
 }
 
-export function variantStock(product: Pick<Product, 'stock_mode' | 'stock_qty'>, variant: ProductVariant | undefined) {
-  if (!variant) return 0
+export function variantStock(product: Pick<Product, 'stock_mode' | 'stock_qty'> & Partial<Pick<Product, 'attributes'>>, variant: ProductVariant | undefined) {
+  if (!variant || isMarkedOutOfStock(product)) return 0
   return isPerVariant(product) ? Math.max(0, Number(variant.stock_qty ?? 0)) : Math.max(0, Number(product.stock_qty ?? 0))
 }
 
@@ -30,6 +37,7 @@ function usedByCombos(items: CartItem[], productId: string) {
 // available after the packs bought on their own and the packs used by combos
 // already in the cart (this combo included).
 export function comboRemaining(items: CartItem[], product: Product) {
+  if (isMarkedOutOfStock(product)) return 0
   const own = Math.max(0, Math.max(0, Number(product.stock_qty ?? 0)) - items.filter((item) => item.product.id === product.id).reduce((sum, item) => sum + item.quantity, 0))
   const bundle = (product.bundle ?? []).filter((pack) => pack.id)
   if (bundle.length === 0) return own
@@ -50,7 +58,7 @@ export function remainingStock(items: CartItem[], product: Product, variant: Pro
 }
 
 export function isSoldOut(product: Product) {
-  if (!product.is_active || product.variants.length === 0) return true
+  if (!product.is_active || product.variants.length === 0 || isMarkedOutOfStock(product)) return true
   return isPerVariant(product) ? product.variants.every((variant) => variantStock(product, variant) <= 0) : product.stock_qty <= 0
 }
 

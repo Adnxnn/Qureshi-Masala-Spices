@@ -12,6 +12,7 @@ import FavoriteButton from './FavoriteButton'
 import ShareButton from './ShareButton'
 import { COMBO_SIZE, comboType, isCombo, namePicture } from '@/lib/combos'
 import { useSiteConfig } from '@/lib/site-config-client'
+import OutOfStockOverlay from './OutOfStockOverlay'
 import { isSoldOut, quantityInCart as countInCart, variantLabel, variantStock } from '@/lib/stock'
 import styles from './Storefront.module.css'
 
@@ -59,12 +60,12 @@ function ProductCard({ product, comboCategoryIds = [] }: { product: Product; com
           {/* The whole picture at its own shape: never cropped. */}
           {product.image_url ? <Image src={product.image_url} alt={product.name} width={0} height={0} sizes="(max-width: 767px) 100vw, 50vw" style={{ width: '100%', height: 'auto' }} /> : <ShoppingBag size={64} aria-hidden="true" />}
           <span className={styles.comboRibbon}>{product.badge || 'Combo'}</span>
-          {soldOut && !priceSoon && <span className={styles.productBadge}>Sold out</span>}
+          {soldOut && !priceSoon && <OutOfStockOverlay />}
         </Link>
       ) : (
         <Link href={href} className={styles.productImage} aria-label={`Explore ${product.name}`}>
           {product.image_url ? <Image src={product.image_url} alt={product.name} fill sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw" className={styles.packImage} /> : <ShoppingBag size={64} aria-hidden="true" />}
-          {soldOut && <span className={styles.productBadge}>Sold out</span>}
+          {soldOut && <OutOfStockOverlay />}
           <span className={styles.imageHint}>Explore blend ↗</span>
         </Link>
       )}

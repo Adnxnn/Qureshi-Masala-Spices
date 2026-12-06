@@ -12,6 +12,7 @@ import { createAdminSupabaseClient } from './supabaseAdmin'
 
 const API = () => `https://graph.facebook.com/${process.env.WHATSAPP_GRAPH_API_VERSION?.trim() || 'v23.0'}`
 export const QMS_TEMPLATE_NAME = 'qms_order_alert'
+export const QMS_RECEIVED_TEMPLATE_NAME = 'qms_order_received'
 const SETUP_KEY = 'whatsapp_setup'
 
 export type SetupStep = { id: string; label: string; ok: boolean; detail: string; warning?: boolean }
@@ -33,10 +34,17 @@ async function graph(path: string, init: { method?: string; token: string; body?
   return { ok: response.ok, status: response.status, data, raw }
 }
 
-async function saveAlertTemplate(name: string, language: string) {
-  await (createAdminSupabaseClient() as any)
-    .from('site_config')
-    .upsert({ key: SETUP_KEY, value: { template_name: name, template_language: language }, published_at: new Date().toISOString() }, { onConflict: 'key' })
+// Saves part of the setup state without wiping the other parts.
+async function saveSetupPatch(patch: Record<string, unknown>) {
+  const db = createAdminSupabaseClient() as any
+  const { data } = await db.from('site_config').select('value').eq('key', SETUP_KEY).maybeSingle()
+  await db.from('site_config').upsert({ key: SETUP_KEY, value: { ...(data?.value ?? {}), ...patch }, published_at: new Date().toISOString() }, { onConflict: 'key' })
+}
+const saveAlertTemplate = (name: string, language: string) => saveSetupPatch({ template_name: name, template_language: language })
+const RECEIVED_BODY = 'Thank you for shopping with QMS!\n\nYour order has been successfully received.\n\nOrder Number: {{1}}\n\nWe will keep you updated on your order status.\n\nThank you for choosing us!'
+const receivedFits = (template: any) => {
+  const body = (template?.components ?? []).find((c: any) => c.type === 'BODY')
+  return new Set(String(body?.text ?? '').match(/\{\{\d+\}\}/g) ?? []).size === 1
 }
 
 // A template fits if it matches exactly what we send: 7 body fields and 2 quick-reply buttons.
@@ -164,6 +172,35 @@ export async function runWhatsAppSetup(siteUrl: string): Promise<{ steps: SetupS
     }
   }
 
+  // 4b. Customer "order received" message (a UTILITY template, so it can be sent
+  // to a customer who has not messaged us). Optional for the owner alerts.
+  const receivedLabel = 'Customer order confirmation message'
+  const received = templates.find((t) => t.name === QMS_RECEIVED_TEMPLATE_NAME && t.language === 'en_US')
+  if (received && received.status === 'APPROVED' && receivedFits(received)) {
+    await saveSetupPatch({ received_template_name: received.name, received_template_language: received.language })
+    add({ id: 'received_template', label: receivedLabel, ok: true, detail: `Using approved template "${received.name}". Customers get this once per order.` })
+  } else if (received) {
+    await saveSetupPatch({ received_template_name: null, received_template_language: null })
+    const waiting = received.status === 'PENDING' || received.status === 'IN_APPEAL'
+    add({
+      id: 'received_template', label: receivedLabel, ok: true, warning: true,
+      detail: waiting ? 'Created and waiting for Meta to approve it (usually minutes, sometimes up to 24 hours). Customers get no confirmation until then. Press "Set up WhatsApp for me" again later.'
+        : received.status === 'APPROVED' ? 'The template does not have exactly one field. Delete "qms_order_received" in WhatsApp Manager → Message templates, then press the button again.'
+        : `Meta status is ${received.status}. Delete "${QMS_RECEIVED_TEMPLATE_NAME}" in WhatsApp Manager → Message templates, then press the button again. Customers get no confirmation until it is approved.`,
+    })
+  } else {
+    const created = await graph(`${wabaId}/message_templates`, {
+      method: 'POST',
+      token: token!,
+      body: { name: QMS_RECEIVED_TEMPLATE_NAME, language: 'en_US', category: 'UTILITY', components: [{ type: 'BODY', text: RECEIVED_BODY, example: { body_text: [['#103']] } }] },
+    })
+    if (created.ok) {
+      if (created.data?.status === 'APPROVED') await saveSetupPatch({ received_template_name: QMS_RECEIVED_TEMPLATE_NAME, received_template_language: 'en_US' })
+      add({ id: 'received_template', label: receivedLabel, ok: true, warning: created.data?.status !== 'APPROVED', detail: created.data?.status === 'APPROVED' ? 'Created and approved.' : 'Created and sent to Meta for approval (usually minutes, sometimes up to 24 hours). Press "Set up WhatsApp for me" again later. Customers get no confirmation until it is approved.' })
+    } else {
+      add({ id: 'received_template', label: receivedLabel, ok: true, warning: true, detail: `Could not create it: ${metaErrorMessage(created.raw)}` })
+    }
+  }
   // 5. Let the app receive this WhatsApp account's messages.
   const subscribe = await graph(`${wabaId}/subscribed_apps`, { method: 'POST', token: token! })
   add({ id: 'subscribe', label: 'Website allowed to receive your WhatsApp messages', ok: subscribe.ok, detail: subscribe.ok ? 'Connected.' : metaErrorMessage(subscribe.raw) })

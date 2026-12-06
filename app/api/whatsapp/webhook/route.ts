@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { applyOrderButton, runTextCommand } from '@/lib/whatsapp-commands'
+import { decideReply, emptyInboxState, isOwnerCommand } from '@/lib/whatsapp-inbox'
+import { claimMessage, loadInbox, saveInbox } from '@/lib/whatsapp-inbox-store'
 import { sendWhatsAppText, whatsAppAdminNumber } from '@/lib/whatsapp-server'
 import { saveDeliveryStatuses } from '@/lib/whatsapp-delivery'
 
@@ -9,7 +11,7 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 30
 
 // Meta calls this URL when someone messages the business number or presses a
-// button. Only messages from WHATSAPP_ADMIN_NUMBER can change orders.
+// button. Only messages from WHATSAPP_ADMIN_NUMBER can change orders; everyone\n// else (and the owner, when the text is not a command) gets a short customer reply.
 
 function safeEqual(left: string, right: string) {
   const leftBuffer = Buffer.from(left)
@@ -41,18 +43,73 @@ function firstTime(messageId: string | undefined) {
   return true
 }
 
-async function handleMessage(message: any): Promise<string | null> {
+const OWNER_ERROR_TEXT = '\u26A0\uFE0F Something went wrong. Please update the order in the Admin Panel.'
+const TEST_BUTTON_TEXT = '\u2705 Test worked! WhatsApp buttons reach your website. Real orders will be confirmed or cancelled from here.'
+
+// Owner pressing Confirm / Reject (or the set-up test button) on an order alert.
+async function handleButton(message: any): Promise<string | null> {
   const payload: string = message?.button?.payload ?? message?.interactive?.button_reply?.id ?? ''
-  if (payload) {
-    if (/^order:test:/i.test(payload)) return '✅ Test worked! WhatsApp buttons reach your website. Real orders will be confirmed or cancelled from here.'
-    const match = /^order:(confirm|reject):([0-9a-f-]{36})$/i.exec(payload)
-    if (match) return applyOrderButton(match[2], match[1].toLowerCase() as 'confirm' | 'reject')
-    return null
-  }
-  const text: string = message?.text?.body ?? ''
-  return text ? runTextCommand(text) : null
+  if (!payload) return null
+  if (/^order:test:/i.test(payload)) return TEST_BUTTON_TEXT
+  const match = /^order:(confirm|reject):([0-9a-f-]{36})$/i.exec(payload)
+  if (match) return applyOrderButton(match[2], match[1].toLowerCase() as 'confirm' | 'reject')
+  return null
 }
 
+async function handleText(message: any, from: string, isOwner: boolean) {
+  const body: string = message?.text?.body ?? ''
+  const seconds = Number(message?.timestamp)
+  let state = emptyInboxState()
+  let canSave = true
+  try {
+    state = await loadInbox()
+  } catch (error) {
+    console.error('[WhatsApp webhook] could not load inbox state:', error)
+    if (!isOwner) return // cannot dedupe safely: send nothing to customers
+    canSave = false
+  }
+  const decision = decideReply({
+    text: body,
+    isOwner,
+    now: Date.now(),
+    state,
+    messageId: message?.id,
+    phone: from,
+    timestampMs: Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined,
+  })
+  if (decision.kind === 'duplicate' || decision.kind === 'stale') return
+  // Record first, then reply, so retries and parallel instances do not double-send.
+  if (canSave) {
+    try {
+      await saveInbox(decision.nextState)
+    } catch (error) {
+      console.error('[WhatsApp webhook] could not save inbox state:', error)
+      if (!isOwner || decision.kind !== 'command') return
+    }
+  }
+  if (decision.kind === 'command') {
+    const reply = await runTextCommand(body)
+    if (reply) await sendWhatsAppText(from, reply)
+    return
+  }
+  if (decision.reply) {
+    const sent = await sendWhatsAppText(from, decision.reply)
+    if (!sent.ok) console.error(`[WhatsApp webhook] auto reply (${decision.kind}) not sent: ${sent.error ?? 'unknown error'}`)
+  }
+}
+
+async function handleMessage(message: any, from: string, adminNumber: string) {
+  const isOwner = Boolean(adminNumber) && from === adminNumber
+  const type = String(message?.type ?? '')
+  if (type === 'text') return handleText(message, from, isOwner)
+  // Buttons only ever act for the owner.
+  if (isOwner && (type === 'button' || type === 'interactive')) {
+    if (message?.id && !(await claimMessage(message.id).catch(() => true))) return
+    const reply = await handleButton(message)
+    if (reply) await sendWhatsAppText(from, reply)
+  }
+  // Statuses, reactions, system messages, images and so on get no reply.
+}
 export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get('hub.mode')
   const token = request.nextUrl.searchParams.get('hub.verify_token')
@@ -100,16 +157,17 @@ export async function POST(request: NextRequest) {
 
   // Always answer 200 once the signature is valid, so Meta does not resend;
   // problems are reported back to the owner on WhatsApp and in the logs.
+  const businessId = digitsOnly(process.env.WHATSAPP_PHONE_NUMBER_ID ?? '')
   for (const message of messages) {
     const from = digitsOnly(message?.from ?? '')
-    if (!adminNumber || from !== adminNumber) continue
+    if (!from || from === businessId) continue // ignore our own number / echoes
     if (!firstTime(message?.id)) continue
     try {
-      const reply = await handleMessage(message)
-      if (reply) await sendWhatsAppText(from, reply)
+      await handleMessage(message, from, adminNumber)
     } catch (error) {
       console.error('[WhatsApp webhook] Processing failed:', error)
-      await sendWhatsAppText(from, '⚠️ Something went wrong. Please update the order in the Admin Panel.').catch(() => undefined)
+      // Only the owner is ever told about problems, never customers.
+      if (adminNumber && from === adminNumber && (String(message?.type) !== 'text' || isOwnerCommand(String(message?.text?.body ?? '')))) await sendWhatsAppText(from, OWNER_ERROR_TEXT).catch(() => undefined)
     }
   }
   return NextResponse.json({ received: true })
