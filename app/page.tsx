@@ -1,4 +1,7 @@
 import Image from 'next/image'
+import type { Metadata } from 'next'
+import { pageMeta } from '@/lib/seo'
+import { BRAND_DESCRIPTION, HOME_TITLE } from '@/lib/brand'
 import Link from 'next/link'
 import { Fragment } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, Clock3, Leaf, Package } from 'lucide-react'
@@ -23,6 +26,8 @@ import { isSoldOut } from '@/lib/stock'
 import { isCombo } from '@/lib/combos'
 
 export const dynamic = 'force-dynamic'
+// The homepage is the main search result for QMS: its own title, description and canonical link.
+export const metadata: Metadata = { ...pageMeta({ title: HOME_TITLE, description: BRAND_DESCRIPTION, path: '/' }), title: { absolute: HOME_TITLE } }
 
 const Sparkle = () => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 0c.6 6.4 5.6 11.4 12 12-6.4.6-11.4 5.6-12 12-.6-6.4-5.6-11.4-12-12C6.4 11.4 11.4 6.4 12 0Z" /></svg>
 
@@ -59,7 +64,7 @@ export default async function HomePage() {
       <div className={styles.heroCopy}>
         <p className={styles.eyebrow}><span className={styles.smallRule} /> QMS</p>
         <h1 id="home-title">Good food.<br />Great company.<br /><em>Unforgettable flavour.</em></h1>
-        <p className={styles.heroDescription}>For the recipes you grew up with.<br />And the ones you&apos;ll make your own.</p>
+        <p className={styles.heroDescription}>Small-batch QMS masalas, made in Coorg.<br />For the recipes you grew up with, and the ones you&apos;ll make your own.</p>
         <div className={styles.heroActions}><Link href="/shop" className={styles.primaryButton}>Explore the spices <ArrowUpRight size={19} /></Link><Link href="/our-story" className={styles.textLink}>Our story <ArrowUpRight size={17} /></Link></div>
         <a href="#collection" className={styles.discover}><ArrowDown size={16} /> Discover your next favourite</a>
       </div>

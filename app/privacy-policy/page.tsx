@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { getSiteConfig } from '@/lib/site-config-server'
 import type { Metadata } from 'next'
-export const metadata: Metadata = { title: 'Privacy Policy', alternates: { canonical: '/privacy-policy' } }
+import { pageMeta } from '@/lib/seo'
+export const metadata: Metadata = pageMeta({ title: "Privacy Policy", description: "How QMS collects, uses and protects your personal information when you shop on qmsfoods.in.", path: '/privacy-policy' })
 
 const LAST_UPDATED = 'September 29, 2026'
 

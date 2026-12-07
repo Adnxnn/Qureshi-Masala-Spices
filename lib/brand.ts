@@ -5,4 +5,5 @@ export const BRAND_SHORT = 'QMS'
 export const SITE_URL = 'https://www.qmsfoods.in'
 export const BRAND_TAGLINE = 'Taste the tradition'
 export const BRAND_DESCRIPTION =
-  'QMS: small-batch biryani, chicken, kebab, fish and everyday masalas from Karnataka. Order online at qmsfoods.in.'
+  'Buy QMS masalas online: biryani, chicken, kebab, BBQ, fish fry and fish curry masala, made in small batches in Coorg. Single packs and combo packs.'
+export const HOME_TITLE = 'QMS Foods | Buy Masalas & Spice Blends Online, Made in Coorg'

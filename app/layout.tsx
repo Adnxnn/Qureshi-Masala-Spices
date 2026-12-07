@@ -4,25 +4,23 @@ import './globals.css'
 import './admin-theme.css'
 import ClientLayout from './client-layout'
 import { getSiteConfigs } from '@/lib/site-config-server'
-import { BRAND_DESCRIPTION, BRAND_NAME, BRAND_TAGLINE, SITE_URL } from '@/lib/brand'
+import { BRAND_DESCRIPTION, BRAND_NAME, BRAND_TAGLINE, HOME_TITLE, SITE_URL } from '@/lib/brand'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: BRAND_NAME,
-  title: { default: `${BRAND_NAME} | Masalas & Spices Online`, template: `%s | ${BRAND_NAME}` },
+  title: { default: HOME_TITLE, template: '%s | QMS Foods' },
   description: BRAND_DESCRIPTION,
-  keywords: ['QMS', 'QMS masala', 'QMS spices', 'QMS foods', 'qmsfoods', 'masala', 'spices', 'biryani masala', 'chicken masala', 'kebab masala', 'fish fry masala', 'Karnataka'],
-  alternates: { canonical: '/' },
+  keywords: ['QMS', 'QMS masala', 'QMS spices', 'QMS foods', 'qmsfoods', 'masala', 'spices', 'biryani masala', 'chicken masala', 'kebab masala', 'fish fry masala', 'Coorg', 'Karnataka'],
   openGraph: {
     siteName: BRAND_NAME,
-    title: BRAND_NAME,
+    title: HOME_TITLE,
     description: BRAND_DESCRIPTION,
-    url: SITE_URL,
     type: 'website',
     locale: 'en_IN',
     images: [{ url: '/images/qms-logo-tradition.png', width: 720, height: 335, alt: BRAND_NAME }],
   },
-  twitter: { card: 'summary_large_image', title: BRAND_NAME, description: BRAND_DESCRIPTION, images: ['/images/qms-logo-tradition.png'] },
+  twitter: { card: 'summary_large_image', title: HOME_TITLE, description: BRAND_DESCRIPTION, images: ['/images/qms-logo-tradition.png'] },
   // Google Search Console "HTML tag" verification code (Vercel env var).
   verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 }
@@ -49,6 +47,9 @@ const STRUCTURED_DATA = {
       logo: { '@type': 'ImageObject', url: `${SITE_URL}/images/qms-icon-512.png`, width: 512, height: 512 },
       image: `${SITE_URL}/images/qms-logo-tradition.png`,
       slogan: BRAND_TAGLINE,
+      description: BRAND_DESCRIPTION,
+      email: 'connect@qmsfoods.in',
+      address: { '@type': 'PostalAddress', addressRegion: 'Coorg, Karnataka', addressCountry: 'IN' },
       sameAs: ['https://www.instagram.com/qureshis_masala'],
     },
   ],

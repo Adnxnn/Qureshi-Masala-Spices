@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { getSiteConfig } from '@/lib/site-config-server'
 import type { Metadata } from 'next'
-export const metadata: Metadata = { title: 'Terms, Delivery & Returns', alternates: { canonical: '/terms' } }
+import { pageMeta } from '@/lib/seo'
+export const metadata: Metadata = pageMeta({ title: "Terms, Delivery & Returns", description: "QMS terms of sale, delivery, cancellations and returns for orders placed on qmsfoods.in.", path: '/terms' })
 
 const LAST_UPDATED = 'September 29, 2026'
 

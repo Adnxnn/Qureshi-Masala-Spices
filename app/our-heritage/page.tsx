@@ -3,8 +3,9 @@ import { ArrowDown, ArrowRight, BookOpen, Heart, Leaf, Sparkles } from 'lucide-r
 import HeritageFilm from '@/components/site/HeritageFilm'
 import styles from './Heritage.module.css'
 import type { Metadata } from 'next'
+import { pageMeta } from '@/lib/seo'
 
-export const metadata: Metadata = { title: 'Our Heritage', description: "Explore the recipes, ingredients and craft that inspire QMS.", alternates: { canonical: '/our-heritage' } }
+export const metadata: Metadata = pageMeta({ title: "Our Heritage: Recipes, Ingredients & Craft", description: "The family recipes, chosen spices and careful blending behind every QMS masala, from the first batch to your kitchen.", path: '/our-heritage' })
 
 const chapters = [
   { number: '01', label: 'THE BEGINNING', title: 'A recipe becomes a memory.', text: 'The aromas we grow up with stay with us. Family cooking and familiar flavours inspire the blends we make today.', symbol: '✳' },

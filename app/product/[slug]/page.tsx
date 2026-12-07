@@ -24,8 +24,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const product = await getProductBySlug(params.slug)
   if (!product) return { title: 'Spice not found' }
   return {
-    title: product.name,
-    description: `${product.description}. Explore pack sizes and order ${product.name} from QMS online.`,
+    title: `Buy ${product.name} Online`,
+    description: `Buy ${product.name} online from QMS. ${(product.short_description || product.description || '').trim().replace(/([^.!?])$/, '$1.')} Made in small batches in Coorg.`.replace(/\s+/g, ' ').slice(0, 300),
     alternates: { canonical: `/product/${product.slug}` },
     // Link previews (WhatsApp, Instagram, Facebook): the picture comes from opengraph-image.tsx.
     openGraph: { type: 'website', url: `/product/${product.slug}`, siteName: 'QMS', title: shareTitle(product), description: shareText(product) },

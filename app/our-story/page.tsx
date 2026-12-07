@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { Heart, Leaf, Shield, Sparkles } from 'lucide-react'
 import styles from '@/components/site/Editorial.module.css'
 import type { Metadata } from 'next'
+import { pageMeta } from '@/lib/seo'
 
-export const metadata: Metadata = { title: 'Our Story', description: "Meet QMS and discover the family cooking and careful blending behind our masalas.", alternates: { canonical: '/our-story' } }
+export const metadata: Metadata = pageMeta({ title: "Our Story: Masalas Made in Coorg", description: "How QMS began: family recipes from Coorg, blended in small batches into biryani, chicken, kebab and fish masalas for home kitchens.", path: '/our-story' })
 
 const values = [
   { icon: Sparkles, title: 'Authenticity', text: 'Traditional recipes, shared across generations.' },

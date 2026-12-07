@@ -16,6 +16,9 @@ const nextConfig = {
         destination: 'https://www.qmsfoods.in/:path*',
         permanent: true,
       },
+      // An old copy of the homepage; send it to the real one.
+      { source: '/site', destination: '/', permanent: true },
+      { source: '/site/:path*', destination: '/', permanent: true },
       // The first combo was renamed; old shared links keep working.
       { source: '/product/the-chicken-feast-combo', destination: '/product/murgh-mania-combo', permanent: true },
     ]
