@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ArrowUpRight, CheckCircle2, ChefHat, Flame, Gift, Mail, MessageCircle, Package, Phone, Store } from 'lucide-react'
 import { useSiteConfig } from '@/lib/site-config-client'
 import styles from './Contact.module.css'
+import SpiceJourney from './SpiceJourney'
 
 const TRUST = ['A real person replies', 'Blended in Coorg', 'Small-batch masalas', 'Order help on WhatsApp', 'Combo packs for gifting']
 
@@ -119,29 +120,7 @@ export default function ContactPage() {
       </div>
     </section>
 
-    <section className={styles.section} aria-labelledby="origin-title">
-      <div className={`${styles.container} ${styles.origin}`}>
-        <div className={styles.postcard} aria-hidden="true">
-          <svg viewBox="0 0 400 240" className={styles.hills}>
-            <circle cx="300" cy="70" r="30" fill="#f2b53a" />
-            <path d="M0 170 C60 110 110 120 160 150 S260 90 320 130 S380 150 400 140 V240 H0Z" fill="#4c6b3f" />
-            <path d="M0 200 C70 160 130 175 190 190 S300 150 400 185 V240 H0Z" fill="#2e4a2e" />
-            <path d="M30 214 q10 -8 20 0 M70 222 q10 -8 20 0 M250 210 q10 -8 20 0 M300 220 q10 -8 20 0" stroke="#dde6cf" strokeWidth="3" fill="none" strokeLinecap="round" />
-          </svg>
-          <span className={styles.stamp}><b>QMS</b><small>Coorg · Karnataka</small></span>
-          <p className={styles.postmark}>Greetings from Coorg</p>
-        </div>
-        <div>
-          <p className={styles.chip}>Where it&apos;s made</p>
-          <h2 id="origin-title">From the hills of <em>Coorg.</em></h2>
-          <p className={styles.lead}>Every QMS masala is blended in small batches in Kodagu (Coorg), Karnataka, and packed here before it travels to your kitchen.</p>
-          <div className={styles.originLinks}>
-            <Link href="/our-story">Read our story <ArrowUpRight size={16} /></Link>
-            <Link href="/shop">Shop the masalas <ArrowUpRight size={16} /></Link>
-          </div>
-        </div>
-      </div>
-    </section>
+    <SpiceJourney askHref={wa('I have a question about a masala: ')} />
 
     <section className={`${styles.section} ${styles.faqSection}`} aria-labelledby="faq-title">
       <div className={styles.container}>
