@@ -103,25 +103,10 @@ export default async function HomePage() {
       const lowest = prices.length > 0 ? Math.min(...prices) : 0
       return <section className={homeCombo.section} aria-labelledby="combo-title">
       <div className={styles.container}>
-        <div className={homeCombo.banner}>
-          <div className={homeCombo.copy}>
-            <p className={homeCombo.eyebrow}>NEW</p>
-            <h2 id="combo-title" className={homeCombo.title}>COMBO MANIA IS HERE!</h2>
-            <p className={homeCombo.sub}>Your Favourite Masalas. Together at Special Prices.</p>
-            <p className={homeCombo.text}>Explore our exciting chicken and fish masala combinations. Four favourites in one convenient combo!</p>
-            <div className={homeCombo.actions}>
-              <Link href="/combo-mania" className={homeCombo.cta}>EXPLORE COMBOS <ArrowRight size={18} aria-hidden="true" /></Link>
-              {lowest > 0 && <span className={homeCombo.sticker}>Starting at ₹{lowest}</span>}
-            </div>
-          </div>
-          <Link href="/combo-mania" className={homeCombo.visual} aria-label="Explore all Combo Mania packs">
-            <Image src="/images/combos/combo-mania-hero.png" alt="QMS chicken and fish masala combo packs" width={1600} height={900} sizes="(min-width: 900px) 560px, 92vw" className={homeCombo.image} />
-          </Link>
-        </div>
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Combo Mania{lowest > 0 ? ` · From \u20b9${lowest}` : ''}</p><h2 id="combo-title">Four masalas.<br /><em>One combo.</em></h2></div><Link href="/combo-mania" className={styles.textLink}>See all {combos.length} combos <ArrowUpRight size={18} /></Link></div>
         <div className={homeCombo.row}>
           <SpotlightCarousel products={[...combos].sort((a, b) => Number(!!b.is_bestseller) - Number(!!a.is_bestseller))} variant="combo" />
         </div>
-        {combos.length > 1 && <p className={homeCombo.more}><Link href="/combo-mania" className={styles.textLink}>See all {combos.length} combos <ArrowUpRight size={18} aria-hidden="true" /></Link></p>}
       </div>
     </section>
     })()}
