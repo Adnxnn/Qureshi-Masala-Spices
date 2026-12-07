@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { applyOrderButton, runTextCommand } from '@/lib/whatsapp-commands'
-import { decideReply, emptyInboxState, isOwnerCommand } from '@/lib/whatsapp-inbox'
+import { decideReply, emptyInboxState, isOwnerCommand, orderReceivedText, orderStatusText, type InboxState, type Reply } from '@/lib/whatsapp-inbox'
 import { claimMessage, loadInbox, saveInbox } from '@/lib/whatsapp-inbox-store'
-import { sendWhatsAppText, whatsAppAdminNumber } from '@/lib/whatsapp-server'
+import { findCustomerOrder, sendWhatsAppMenu, sendWhatsAppText, whatsAppAdminNumber } from '@/lib/whatsapp-server'
 import { saveDeliveryStatuses } from '@/lib/whatsapp-delivery'
 
 export const runtime = 'nodejs'
@@ -11,7 +11,9 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 30
 
 // Meta calls this URL when someone messages the business number or presses a
-// button. Only messages from WHATSAPP_ADMIN_NUMBER can change orders; everyone\n// else (and the owner, when the text is not a command) gets a short customer reply.
+// button. Only messages from WHATSAPP_ADMIN_NUMBER can change orders. Everyone
+// else (and the owner, when the text is not a command) gets the QMS welcome
+// menu and the answer to the option they pick.
 
 function safeEqual(left: string, right: string) {
   const leftBuffer = Buffer.from(left)
@@ -56,8 +58,17 @@ async function handleButton(message: any): Promise<string | null> {
   return null
 }
 
-async function handleText(message: any, from: string, isOwner: boolean) {
-  const body: string = message?.text?.body ?? ''
+// Sends one customer-facing reply: the menu, a fixed answer, or an order's status.
+async function sendReply(to: string, reply: Reply, state: InboxState) {
+  if (reply.type === 'menu') return sendWhatsAppMenu(to)
+  if (reply.type === 'text') return sendWhatsAppText(to, reply.text)
+  const order = await findCustomerOrder(reply.orderNumber, to).catch(() => null)
+  // The website's own "new order" message: the order-received template already thanked them.
+  if (order && reply.fromCheckout && state.confirmations.some((entry) => entry.id === order.id)) return { ok: true }
+  return sendWhatsAppText(to, order ? orderStatusText(reply.orderNumber, order.status) : orderReceivedText(reply.orderNumber))
+}
+
+async function handleCustomerMessage(message: any, from: string, isOwner: boolean, input: { text?: string; choiceId?: string }) {
   const seconds = Number(message?.timestamp)
   let state = emptyInboxState()
   let canSave = true
@@ -69,7 +80,8 @@ async function handleText(message: any, from: string, isOwner: boolean) {
     canSave = false
   }
   const decision = decideReply({
-    text: body,
+    text: input.text,
+    choiceId: input.choiceId,
     isOwner,
     now: Date.now(),
     state,
@@ -88,12 +100,12 @@ async function handleText(message: any, from: string, isOwner: boolean) {
     }
   }
   if (decision.kind === 'command') {
-    const reply = await runTextCommand(body)
+    const reply = await runTextCommand(input.text ?? '')
     if (reply) await sendWhatsAppText(from, reply)
     return
   }
   if (decision.reply) {
-    const sent = await sendWhatsAppText(from, decision.reply)
+    const sent = await sendReply(from, decision.reply, decision.nextState)
     if (!sent.ok) console.error(`[WhatsApp webhook] auto reply (${decision.kind}) not sent: ${sent.error ?? 'unknown error'}`)
   }
 }
@@ -101,7 +113,10 @@ async function handleText(message: any, from: string, isOwner: boolean) {
 async function handleMessage(message: any, from: string, adminNumber: string) {
   const isOwner = Boolean(adminNumber) && from === adminNumber
   const type = String(message?.type ?? '')
-  if (type === 'text') return handleText(message, from, isOwner)
+  if (type === 'text') return handleCustomerMessage(message, from, isOwner, { text: message?.text?.body ?? '' })
+  // A tap on the QMS welcome menu (anyone).
+  const listId: string = message?.interactive?.list_reply?.id ?? ''
+  if (type === 'interactive' && listId.startsWith('menu:')) return handleCustomerMessage(message, from, isOwner, { choiceId: listId })
   // Buttons only ever act for the owner.
   if (isOwner && (type === 'button' || type === 'interactive')) {
     if (message?.id && !(await claimMessage(message.id).catch(() => true))) return

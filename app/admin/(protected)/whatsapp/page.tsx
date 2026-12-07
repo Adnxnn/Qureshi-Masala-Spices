@@ -15,7 +15,7 @@ const COMMANDS: Array<[string, string]> = [
   ['cancel 1034 out of stock', 'Cancel it (words after the number are the reason)'],
   ['status 1034', 'See the order'],
   ['orders', 'List orders waiting for you'],
-  ['help', 'Show all commands'],
+  ['commands', 'Show all commands'],
 ]
 
 export default function WhatsAppPage() {

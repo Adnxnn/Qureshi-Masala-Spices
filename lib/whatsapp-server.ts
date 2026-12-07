@@ -5,6 +5,7 @@ import { formatWeight } from './product-utils'
 import { formatOrderNumber } from './order-number'
 import { createAdminSupabaseClient } from './supabaseAdmin'
 import { claimOrderConfirmation, releaseOrderConfirmation } from './whatsapp-inbox-store'
+import { MENU, MENU_BUTTON, MENU_FOOTER, MENU_SECTION, TEXT_MENU, WELCOME_TEXT } from './whatsapp-inbox'
 
 type NewOrderAlertInput = {
   order: Database['public']['Tables']['orders']['Row']
@@ -92,6 +93,57 @@ export async function sendWhatsAppText(to: string, body: string): Promise<{ ok: 
     console.error('[WhatsApp text] failed:', error)
     return { ok: false, error: 'Could not reach WhatsApp. Please try again.' }
   }
+}
+
+// The QMS welcome menu as a WhatsApp list (8 options). Only sent in reply to
+// a customer's message. Falls back to a numbered text menu if Meta refuses the list.
+export function buildMenuPayload(to: string) {
+  return {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to: digitsOnly(to),
+    type: 'interactive',
+    interactive: {
+      type: 'list',
+      body: { text: WELCOME_TEXT },
+      footer: { text: MENU_FOOTER },
+      action: {
+        button: MENU_BUTTON,
+        sections: [{ title: MENU_SECTION, rows: MENU.map((item) => ({ id: `menu:${item.id}`, title: item.title, description: item.description })) }],
+      },
+    },
+  }
+}
+
+export async function sendWhatsAppMenu(to: string): Promise<{ ok: boolean; error?: string }> {
+  const { accessToken, phoneNumberId, graphApiVersion } = whatsAppConfig()
+  if (!accessToken || !phoneNumberId) return { ok: false, error: 'WhatsApp keys are missing in Vercel.' }
+  try {
+    const response = await fetch(`https://graph.facebook.com/${graphApiVersion}/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildMenuPayload(to)),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+    if (response.ok) return { ok: true }
+    console.error(`[WhatsApp menu] Meta rejected the list: ${response.status} ${(await response.text()).slice(0, 400)}`)
+  } catch (error) {
+    console.error('[WhatsApp menu] list failed:', error)
+  }
+  return sendWhatsAppText(to, TEXT_MENU)
+}
+
+// A customer's own order, found by number. Returns null unless the phone saved
+// on the order matches the number that is messaging us, so nobody can look up
+// someone else's order.
+export async function findCustomerOrder(orderNumber: string, fromPhone: string): Promise<{ id: string; status: string } | null> {
+  const number = Number(orderNumber)
+  if (!Number.isSafeInteger(number) || number <= 0) return null
+  const { data } = await (createAdminSupabaseClient() as any).from('orders').select('id, status, customer_phone').eq('order_number', number).maybeSingle()
+  if (!data) return null
+  const saved = normaliseCustomerPhone(data.customer_phone)
+  return saved && saved === normaliseCustomerPhone(fromPhone) ? { id: String(data.id), status: String(data.status) } : null
 }
 
 // Turns Meta's error JSON into a sentence the shop owner can act on.
