@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { CheckCircle2, Download, FileText, Home, Loader2, Package, PackageCheck, Pencil, Truck, XCircle, type LucideIcon } from 'lucide-react'
-import { adminGetOrders, adminRefundOrder, adminSyncPayment, adminUpdateOrderStatus } from '@/lib/admin-actions'
+import { adminGetOrders, adminRefundOrder, adminRejectPayment, adminUpdateOrderStatus, adminVerifyPayment } from '@/lib/admin-actions'
 import { adminBulkUpdateStatus, adminExportOrdersCsv, adminUpdateOrderDetails, adminUpdateOrderItem, type OrderDetailsInput } from '@/lib/order-actions'
 import { useSiteConfig } from '@/lib/site-config-client'
 import { formatOrderNumber } from '@/lib/order-number'
@@ -16,6 +16,7 @@ const ICONS: Record<string, LucideIcon> = { confirmed: CheckCircle2, packed: Pac
 const PAYMENT_BADGE: Record<PaymentStatus, { label: string; className: string } | null> = {
   not_required: null,
   awaiting: { label: 'Waiting for payment', className: 'border-amber-400/30 text-amber-300' },
+  verifying: { label: 'Check UPI payment', className: 'border-amber-400/60 text-amber-200' },
   paid: { label: 'Paid', className: 'border-green-400/30 text-green-300' },
   failed: { label: 'Payment did not work', className: 'border-red-400/30 text-red-300' },
   expired: { label: 'Payment time ran out', className: 'border-white/15 text-white/45' },
@@ -192,11 +193,11 @@ export default function AdminOrdersPage() {
 
   const handleRefund = async (order: OrderWithItems) => {
     const amount = Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')
-    if (!window.confirm(`Send ₹${amount} back to ${order.customer_name} through Cashfree?\n\nThis cannot be undone.`)) return
+    if (!window.confirm(`Have you sent ₹${amount} back to ${order.customer_name} from your UPI app?\n\nPress OK only after sending it. This marks the order as refunded.`)) return
     try {
       setPaymentBusy(order.id)
       const result = await adminRefundOrder(order.id)
-      toast.success(`Refund status: ${String(result.refundStatus).toLowerCase()}.`)
+      toast.success(result.refundStatus === 'recorded' ? 'Marked as refunded.' : `Refund status: ${result.refundStatus}.`)
       await fetchOrders()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'The refund did not work. Please try again.')
@@ -205,14 +206,30 @@ export default function AdminOrdersPage() {
     }
   }
 
-  const handleRecheck = async (order: OrderWithItems) => {
+  const handleVerify = async (order: OrderWithItems) => {
+    const amount = Number(order.total_amount).toLocaleString('en-IN')
+    if (!window.confirm(`Did ₹${amount} reach your UPI / bank account${order.payment_reference ? ` with UTR ${order.payment_reference}` : ''}?\n\nPress OK only after checking your UPI app.`)) return
     try {
       setPaymentBusy(order.id)
-      const result = await adminSyncPayment(order.id)
-      toast.success(`Payment check result: ${result?.paymentStatus ?? 'unknown'}`)
+      await adminVerifyPayment(order.id)
+      toast.success('Payment received. The order is now active.')
       await fetchOrders()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not check the payment. Please try again.')
+      toast.error(err instanceof Error ? err.message : 'Could not update the payment. Please try again.')
+    } finally {
+      setPaymentBusy(null)
+    }
+  }
+
+  const handleReject = async (order: OrderWithItems) => {
+    if (!window.confirm('Mark this payment as NOT received?\n\nThe customer can enter the UTR again while the order is still held.')) return
+    try {
+      setPaymentBusy(order.id)
+      await adminRejectPayment(order.id)
+      toast.success('Marked as not received.')
+      await fetchOrders()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not update the payment. Please try again.')
     } finally {
       setPaymentBusy(null)
     }
@@ -352,6 +369,7 @@ export default function AdminOrdersPage() {
                         <span className="font-mono text-sm text-gold">{formatOrderNumber(order)}</span>
                         <span className={`rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${STATUS_COLOR[order.status]}`}>{labelFor(order.status)}</span>
                         {paymentBadge && <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${paymentBadge.className}`}>{paymentBadge.label}</span>}
+                        {order.payment_reference && <span className="font-mono text-[10px] text-white/35">UTR {order.payment_reference}</span>}
                         {order.cf_payment_id && <span className="font-mono text-[10px] text-white/35">Cashfree #{order.cf_payment_id}</span>}
                         {order.edited_at && <span className="text-[10px] text-white/35">changed after ordering</span>}
                       </div>
@@ -393,11 +411,12 @@ export default function AdminOrdersPage() {
                   {!awaitingPayment && <a href={`/invoice/${order.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 px-4 text-sm text-white/75 hover:border-gold/50"><FileText size={13} /> Open bill (invoice)</a>}
                 </div>
 
-                {(awaitingPayment || needsRefund || order.payment_status === 'refund_pending') && (
+                {(awaitingPayment || needsRefund) && (
                   <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-xs text-white/60">
-                    <span className="flex-1">{awaitingPayment ? 'Waiting for the customer to pay. If they do not pay in time, the order is cancelled by itself.' : needsRefund ? 'This order was paid but then cancelled. Please send the money back.' : 'Cashfree is sending the money back.'}</span>
-                    {(awaitingPayment || order.payment_status === 'refund_pending') && <button type="button" disabled={isBusy} onClick={() => void handleRecheck(order)} className="min-h-11 rounded-xl border border-white/15 px-4 py-2 text-white/80 hover:border-gold/50 disabled:opacity-50">Check payment again</button>}
-                    {needsRefund && <button type="button" disabled={isBusy} onClick={() => void handleRefund(order)} className="min-h-11 rounded-xl border border-red-400/40 px-4 py-2 text-red-300 hover:bg-red-500/10 disabled:opacity-50">Send back ₹{Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')}</button>}
+                    <span className="flex-1">{order.payment_status === 'verifying' ? `The customer says they paid by UPI (UTR ${order.payment_reference}). Check your UPI app for ₹${Number(order.total_amount).toLocaleString('en-IN')}.` : awaitingPayment ? 'Waiting for the customer to pay. If they do not pay in time, the order is cancelled by itself.' : 'This order was paid but then cancelled. Send the money back from your UPI app, then mark it here.'}</span>
+                    {awaitingPayment && <button type="button" disabled={isBusy} onClick={() => void handleVerify(order)} className="min-h-11 rounded-xl border border-green-400/40 px-4 py-2 text-green-300 hover:bg-green-500/10 disabled:opacity-50">Payment received</button>}
+                    {order.payment_status === 'verifying' && <button type="button" disabled={isBusy} onClick={() => void handleReject(order)} className="min-h-11 rounded-xl border border-red-400/40 px-4 py-2 text-red-300 hover:bg-red-500/10 disabled:opacity-50">Not received</button>}
+                    {needsRefund && <button type="button" disabled={isBusy} onClick={() => void handleRefund(order)} className="min-h-11 rounded-xl border border-red-400/40 px-4 py-2 text-red-300 hover:bg-red-500/10 disabled:opacity-50">Mark ₹{Number(order.payment_amount ?? order.total_amount).toLocaleString('en-IN')} as sent back</button>}
                   </div>
                 )}
 

@@ -133,7 +133,7 @@ const ADMIN_PAGES: Array<{ label: string; href: string; keywords: string; permis
   { label: 'Returns', href: '/admin/returns', keywords: 'returns exchanges refunds', permission: 'orders' },
   { label: 'Order settings', href: '/admin/order-settings', keywords: 'order stages emails invoice gst returns policy auto confirm', permission: 'site_config' },
   { label: 'Homepage', href: '/admin/homepage', keywords: 'deal bestseller reviews process homepage', permission: 'homepage' },
-  { label: 'Store settings', href: '/admin/settings', keywords: 'open closed pack sizes payments cashfree', permission: 'store_settings' },
+  { label: 'Store settings', href: '/admin/settings', keywords: 'open closed pack sizes payments upi', permission: 'store_settings' },
   { label: 'Site settings', href: '/admin/site-settings', keywords: 'features switches minimum order whatsapp email contact business rules', permission: 'site_config' },
   { label: 'Team', href: '/admin/team', keywords: 'team admins roles staff', permission: 'team' },
   { label: 'Activity log', href: '/admin/activity', keywords: 'activity history audit log changes', permission: 'activity' },

@@ -98,6 +98,7 @@ export type ActiveDeal = {
 export type PaymentStatus =
   | 'not_required' // older pay-later orders
   | 'awaiting'
+  | 'verifying' // customer entered a UPI UTR; owner is checking
   | 'paid'
   | 'failed'
   | 'expired'
@@ -128,7 +129,8 @@ export type Order = {
   applied_promotions?: Array<{ id: string; name: string; code: string | null; amount: number }>
   payment_status?: PaymentStatus
   payment_provider?: string | null
-  cf_payment_id?: string | null
+  cf_payment_id?: string | null // old Cashfree orders
+  payment_reference?: string | null // UPI UTR
   payment_amount?: number | null
   payment_session_id?: string | null
   payment_expires_at?: string | null

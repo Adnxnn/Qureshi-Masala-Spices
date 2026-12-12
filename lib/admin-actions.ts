@@ -7,8 +7,8 @@ import { getSiteConfig } from '@/lib/site-config-server'
 import { formatOrderNumber } from '@/lib/order-number'
 import { logActivity, type ActivityEntry, type AdminActor } from '@/lib/activity'
 import type { Permission } from '@/lib/permissions'
-import { createCashfreeRefund, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from '@/lib/cashfree'
-import { syncOrderPayment } from '@/lib/payments'
+import { getUpiConfig, isUpiConfigured } from '@/lib/upi'
+import { confirmUpiPayment, rejectUpiPayment } from '@/lib/payments'
 import { createAdminSupabaseClient } from '@/lib/supabaseAdmin'
 import { changeOrderStatus, OrderStatusError } from '@/lib/order-status'
 import { PACK_WEIGHTS } from '@/types'
@@ -191,10 +191,10 @@ export async function adminUpdateOrderStatus(
 // STORE SETTINGS — SUPABASE
 // ============================================
 
-export async function adminGetStoreSettings(): Promise<StoreSettings & { cashfree: { configured: boolean; mode: CashfreeMode | null } }> {
+export async function adminGetStoreSettings(): Promise<StoreSettings & { upi: { configured: boolean; upiId: string | null } }> {
   await requireAdmin('dashboard')
-  const config = getCashfreeConfig()
-  return { ...(await getStoreSettings()), cashfree: { configured: Boolean(config), mode: config?.mode ?? null } }
+  const config = getUpiConfig()
+  return { ...(await getStoreSettings()), upi: { configured: Boolean(config), upiId: config?.upiId ?? null } }
 }
 
 // ============================================
@@ -300,19 +300,32 @@ export async function adminDeleteReview(id: string) {
 }
 
 // ============================================
-// PAYMENTS — CASHFREE
+// PAYMENTS — DIRECT UPI
 // ============================================
 
-// Re-check an order's payment with Cashfree (e.g. a webhook was missed).
-export async function adminSyncPayment(orderId: string) {
-  await requireAdmin('payments')
-  if (!isCashfreeConfigured()) throw new Error('Cashfree is not configured.')
-  const result = await syncOrderPayment(orderId)
+// The owner found the UPI payment in their bank / UPI app.
+export async function adminVerifyPayment(orderId: string) {
+  const supabase = await requireAdmin('payments')
+  const result = await confirmUpiPayment(orderId)
+  if (!result || result.paymentStatus !== 'paid') throw new Error('This order is not waiting for payment.')
   revalidatePath('/admin/orders')
+  revalidatePath('/account')
+  await record(supabase, { action: 'payment_verified', entityType: 'order', entityId: orderId, summary: `Marked UPI payment received for order #${orderId.slice(0, 8).toUpperCase()}` })
   return result
 }
 
-// Refund the full paid amount of a cancelled, paid order through Cashfree.
+// The owner could not find the money. The customer can enter the UTR again
+// while the order is still held.
+export async function adminRejectPayment(orderId: string) {
+  const supabase = await requireAdmin('payments')
+  if (!(await rejectUpiPayment(orderId))) throw new Error('This order is not waiting for a payment check.')
+  revalidatePath('/admin/orders')
+  revalidatePath('/account')
+  await record(supabase, { action: 'payment_rejected', entityType: 'order', entityId: orderId, summary: `UPI payment not found for order #${orderId.slice(0, 8).toUpperCase()}` })
+}
+
+// UPI has no refund API: the owner sends the money back from their UPI app,
+// then records it here.
 export async function adminRefundOrder(orderId: string): Promise<{ refundStatus: string }> {
   const supabase = await requireAdmin('payments')
   const { data: order, error } = await (supabase as any)
@@ -325,26 +338,15 @@ export async function adminRefundOrder(orderId: string): Promise<{ refundStatus:
   if (order.payment_status !== 'paid') throw new Error('Only paid orders can be refunded.')
   if (order.status !== 'cancelled') throw new Error('Cancel the order before refunding it.')
 
-  const refund = await createCashfreeRefund({
-    orderId: order.id,
-    amount: Number(order.payment_amount ?? order.total_amount),
-    refundId: `refund_${order.id.replace(/-/g, '')}`.slice(0, 40),
-    note: 'QMS order cancelled',
-  })
-
-  const refunded = String(refund.refund_status).toUpperCase() === 'SUCCESS'
   await (createAdminSupabaseClient() as any)
     .from('orders')
-    .update({
-      payment_status: refunded ? 'refunded' : 'refund_pending',
-      refunded_at: refunded ? new Date().toISOString() : null,
-    } as any)
+    .update({ payment_status: 'refunded', refunded_at: new Date().toISOString() } as any)
     .eq('id', order.id)
 
   revalidatePath('/admin/orders')
   revalidatePath('/account')
-  await record(supabase, { action: 'refund', entityType: 'order', entityId: order.id, summary: `Refunded ₹${Number(order.payment_amount ?? order.total_amount)} for order #${order.id.slice(0, 8).toUpperCase()} (${refund.refund_status})` })
-  return { refundStatus: refund.refund_status }
+  await record(supabase, { action: 'refund', entityType: 'order', entityId: order.id, summary: `Recorded UPI refund of ₹${Number(order.payment_amount ?? order.total_amount)} for order #${order.id.slice(0, 8).toUpperCase()}` })
+  return { refundStatus: 'recorded' }
 }
 
 export async function adminUpdateStoreSettings(
@@ -364,8 +366,8 @@ export async function adminUpdateStoreSettings(
   }
 
   if (updates.online_payments_enabled !== undefined) {
-    if (updates.online_payments_enabled && !isCashfreeConfigured()) {
-      throw new Error('Add CASHFREE_APP_ID and CASHFREE_SECRET_KEY in Vercel and redeploy before switching on online payments.')
+    if (updates.online_payments_enabled && !isUpiConfigured()) {
+      throw new Error('Set a valid UPI_ID in Vercel and redeploy before switching on online payments.')
     }
     payload.online_payments_enabled = Boolean(updates.online_payments_enabled)
   }

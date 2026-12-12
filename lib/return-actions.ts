@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache'
 import { requireAdminContext } from './admin-auth'
 import { logActivity } from './activity'
 import { getCurrentUser } from './actions'
-import { createCashfreeRefund, isCashfreeConfigured } from './cashfree'
 import { formatOrderNumber } from './order-number'
 import { getSiteConfig } from './site-config-server'
 import { createAdminSupabaseClient } from './supabaseAdmin'
@@ -121,9 +120,9 @@ export async function adminUpdateReturn(id: string, input: { status: ReturnStatu
   revalidatePath('/account')
 }
 
-// Refund a received return. Paid online orders are refunded through
-// Cashfree; others are recorded as refunded manually (e.g. UPI transfer).
-export async function adminRefundReturn(id: string, amount: number): Promise<{ via: 'cashfree' | 'manual'; status: string }> {
+// Refund a received return. The owner sends the money back (e.g. from their
+// UPI app) and records it here.
+export async function adminRefundReturn(id: string, amount: number): Promise<{ via: 'manual'; status: string }> {
   const { actor } = await requireAdminContext('payments')
   const { data: current } = await db().from('order_returns').select('*, order:orders(id, order_number, payment_status, payment_amount, total_amount)').eq('id', id).maybeSingle()
   if (!current) throw new Error('Request not found.')
@@ -132,15 +131,10 @@ export async function adminRefundReturn(id: string, amount: number): Promise<{ v
   const paid = Number(current.order.payment_amount ?? current.order.total_amount)
   if (!(value > 0) || value > paid) throw new Error(`Enter an amount up to ₹${paid}.`)
 
-  let via: 'cashfree' | 'manual' = 'manual'
-  let status = 'SUCCESS'
-  if (current.order.payment_status === 'paid' && isCashfreeConfigured()) {
-    const refund = await createCashfreeRefund({ orderId: current.order.id, amount: value, refundId: `ret_${id.replace(/-/g, '')}`.slice(0, 40), note: 'QMS return' })
-    via = 'cashfree'
-    status = String(refund.refund_status)
-  }
+  const via = 'manual' as const
+  const status = 'SUCCESS'
   await db().from('order_returns').update({ status: 'refunded', refund_amount: value, refund_status: status, updated_at: new Date().toISOString() }).eq('id', id)
-  await logActivity(actor, { action: 'refund', entityType: 'return', entityId: id, summary: `Refunded ₹${value} for order ${formatOrderNumber(current.order)} (${via === 'cashfree' ? `Cashfree: ${status}` : 'recorded as manual refund'})` })
+  await logActivity(actor, { action: 'refund', entityType: 'return', entityId: id, summary: `Refunded ₹${value} for order ${formatOrderNumber(current.order)} (recorded as manual refund)` })
   revalidatePath('/admin/returns')
   revalidatePath('/account')
   return { via, status }

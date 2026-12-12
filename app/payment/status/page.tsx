@@ -3,79 +3,161 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { CheckCircle2, Clock, Loader2, XCircle } from 'lucide-react'
-import { checkOrderPayment, resumeOrderPayment } from '@/lib/actions'
-import { openCashfreeCheckout } from '@/lib/cashfree-client'
+import { CheckCircle2, Clock, Copy, Loader2, Smartphone, XCircle } from 'lucide-react'
+import QRCode from 'qrcode'
+import { checkOrderPayment, resumeOrderPayment, submitUpiPayment } from '@/lib/actions'
+import { buildUpiLink, type PaymentStart } from '@/lib/upi'
 
-type View = 'checking' | 'paid' | 'pending' | 'failed' | 'expired' | 'missing'
+type View = 'checking' | 'pay' | 'verifying' | 'paid' | 'expired' | 'missing'
 
-const POLL_INTERVAL_MS = 3000
-const MAX_POLLS = 10
+// While the owner checks the payment, look for updates now and then.
+const POLL_INTERVAL_MS = 15000
+const MAX_POLLS = 40
+
+function UpiPayPanel({ payment, retry, onSubmitted }: { payment: PaymentStart; retry: boolean; onSubmitted: () => void }) {
+  const [qr, setQr] = useState('')
+  const [utr, setUtr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const link = buildUpiLink(payment)
+
+  useEffect(() => {
+    QRCode.toDataURL(link, { margin: 1, width: 240 }).then(setQr).catch(() => setQr(''))
+  }, [link])
+
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(payment.upiId)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard can be blocked; the ID is visible anyway.
+    }
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const result = await submitUpiPayment(payment.orderId, utr)
+    setBusy(false)
+    if (result.success === false) {
+      setError(result.error)
+      return
+    }
+    onSubmitted()
+  }
+
+  const amount = payment.amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })
+
+  return (
+    <div className="mx-auto mt-8 max-w-md rounded-2xl border border-gold/30 bg-black/30 p-5 text-left">
+      {retry && (
+        <p role="alert" className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          We could not find this payment. Please check the UTR number and send it again, or pay now.
+        </p>
+      )}
+      <p className="text-center text-sm text-white/60">Amount to pay</p>
+      <p className="text-center font-display text-4xl text-gold">₹{amount}</p>
+
+      <a href={link} className="royal-button mt-5 flex w-full items-center justify-center gap-2">
+        <Smartphone size={18} aria-hidden="true" /> Pay with UPI app
+      </a>
+      <p className="mt-2 text-center text-xs text-white/45">Opens GPay, PhonePe, Paytm or any UPI app on this phone.</p>
+
+      {qr && (
+        <div className="mt-5 flex flex-col items-center">
+          <p className="mb-2 text-xs text-white/55">On a computer? Scan with your phone:</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={qr} alt={`UPI QR code to pay ₹${amount} to ${payment.upiId}`} width={200} height={200} className="rounded-lg bg-white p-2" />
+        </div>
+      )}
+
+      <button type="button" onClick={() => void copyId()} className="mx-auto mt-4 flex items-center gap-2 text-sm text-white/70 hover:text-gold">
+        UPI ID: <span className="font-mono">{payment.upiId}</span> <Copy size={14} aria-hidden="true" /> {copied && <span className="text-green-400">Copied</span>}
+      </button>
+
+      <form onSubmit={(event) => void submit(event)} className="mt-6 border-t border-white/10 pt-5">
+        <label htmlFor="utr" className="block text-sm font-medium text-white">After paying, enter the UTR number</label>
+        <p className="mt-1 text-xs text-white/50">Your UPI app shows a 12-digit UTR or &quot;UPI Ref No.&quot; on the payment receipt.</p>
+        <input
+          id="utr"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={14}
+          value={utr}
+          onChange={(event) => setUtr(event.target.value.replace(/[^\d ]/g, ''))}
+          placeholder="e.g. 412345678901"
+          className="mt-3 w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 font-mono text-white outline-none focus:border-gold"
+        />
+        {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
+        <button type="submit" disabled={busy || utr.replace(/\s/g, '').length !== 12} className="royal-button mt-4 w-full disabled:opacity-50">
+          {busy ? 'Sending…' : 'I have paid'}
+        </button>
+      </form>
+      {payment.expiresAt && (
+        <p className="mt-4 text-center text-xs text-white/45">
+          Please pay by {new Date(payment.expiresAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}. After that the order is cancelled and the items are released.
+        </p>
+      )}
+    </div>
+  )
+}
 
 function PaymentStatus() {
   const params = useSearchParams()
   const orderId = params.get('order_id') ?? ''
   const [view, setView] = useState<View>('checking')
-  const [retrying, setRetrying] = useState(false)
+  const [payment, setPayment] = useState<PaymentStart | null>(null)
+  const [retry, setRetry] = useState(false)
   const [error, setError] = useState('')
+  const [pollKey, setPollKey] = useState(0)
 
-  const check = useCallback(async () => {
+  const check = useCallback(async (): Promise<View> => {
     const result = await checkOrderPayment(orderId)
-    if (!result) return 'missing' as View
-    if (result.paymentStatus === 'paid') return 'paid' as View
-    if (result.paymentStatus === 'expired' || result.orderStatus === 'cancelled') return 'expired' as View
-    if (result.paymentStatus === 'failed') return 'failed' as View
-    return 'pending' as View
+    if (!result) return 'missing'
+    if (result.paymentStatus === 'paid' || ['pending', 'confirmed', 'packed', 'shipped', 'in_transit', 'dispatched', 'delivered'].includes(result.orderStatus)) return 'paid'
+    if (result.orderStatus === 'cancelled' || result.paymentStatus === 'expired') return 'expired'
+    if (result.paymentStatus === 'verifying') return 'verifying'
+    setRetry(result.paymentStatus === 'failed')
+    const start = await resumeOrderPayment(orderId)
+    if (start.success === false) {
+      setError(start.error)
+      return 'expired'
+    }
+    setPayment(start.payment)
+    return 'pay'
   }, [orderId])
 
   useEffect(() => {
     let cancelled = false
     let polls = 0
     let timer: number | undefined
-
     const run = async () => {
-      const next = await check().catch(() => 'pending' as View)
+      const next = await check().catch(() => 'verifying' as View)
       if (cancelled) return
       setView(next)
-      // Payment confirmations can take a few seconds to arrive.
-      if (next === 'pending' && polls < MAX_POLLS) {
+      if (next === 'verifying' && polls < MAX_POLLS) {
         polls += 1
         timer = window.setTimeout(run, POLL_INTERVAL_MS)
       }
     }
-
     void run()
     return () => {
       cancelled = true
       if (timer) window.clearTimeout(timer)
     }
-  }, [check])
+  }, [check, pollKey])
 
-  async function retry() {
-    setRetrying(true)
-    setError('')
-    const result = await resumeOrderPayment(orderId)
-    if ('error' in result) {
-      setError(result.error)
-      setRetrying(false)
-      return
-    }
-    try {
-      await openCashfreeCheckout(result.payment)
-    } catch {
-      setError('The payment window could not open. Please try again.')
-      setRetrying(false)
-    }
-  }
-
-  const shortId = orderId.slice(0, 8).toUpperCase()
+  const shortId = payment?.orderLabel ?? orderId.slice(0, 8).toUpperCase()
 
   const content: Record<View, { icon: JSX.Element; title: string; text: string }> = {
-    checking: { icon: <Loader2 className="animate-spin text-gold" size={44} />, title: 'Checking your payment…', text: 'This only takes a moment.' },
-    pending: { icon: <Clock className="text-gold" size={44} />, title: 'Waiting for confirmation', text: 'Your bank has not confirmed the payment yet. If money was taken, your order will update automatically within a few minutes.' },
-    paid: { icon: <CheckCircle2 className="text-green-400" size={44} />, title: 'Payment successful', text: `Thank you! Order #${shortId} is paid. We have emailed your receipt and will confirm your order shortly.` },
-    failed: { icon: <XCircle className="text-red-400" size={44} />, title: 'Payment not completed', text: 'Nothing was charged, or any amount taken will be returned by your bank. Your items are held for a short time, so you can try again.' },
-    expired: { icon: <XCircle className="text-red-400" size={44} />, title: 'Payment window closed', text: 'This order was not paid in time, so it was cancelled and the items were released. If money was taken, contact us and we will refund it.' },
+    checking: { icon: <Loader2 className="animate-spin text-gold" size={44} />, title: 'Loading your order…', text: 'This only takes a moment.' },
+    pay: { icon: <Smartphone className="text-gold" size={44} />, title: 'Pay by UPI', text: 'Your items are held for you. Pay the exact amount below, then enter the UTR number from your UPI app.' },
+    verifying: { icon: <Clock className="text-gold" size={44} />, title: 'Checking your payment', text: 'Thank you! We are checking that the money has reached us. Your order will be confirmed soon, and we will email you. You can close this page.' },
+    paid: { icon: <CheckCircle2 className="text-green-400" size={44} />, title: 'Payment received', text: 'Thank you! Your payment is confirmed. We have emailed your receipt.' },
+    expired: { icon: <XCircle className="text-red-400" size={44} />, title: 'Payment window closed', text: error || 'This order was not paid in time, so it was cancelled and the items were released. If money was taken, contact us with your UTR and we will refund it.' },
     missing: { icon: <XCircle className="text-red-400" size={44} />, title: 'Order not found', text: 'Sign in with the account you ordered from to see this order.' },
   }
   const { icon, title, text } = content[view]
@@ -84,16 +166,15 @@ function PaymentStatus() {
     <div className="royal-page royal-grain px-4 pb-20 pt-16 sm:pt-24">
       <div className="mx-auto max-w-lg text-center">
         <div className="mb-5 flex justify-center">{icon}</div>
-        {shortId && <p className="mb-2 font-mono text-sm text-gold">Order #{shortId}</p>}
+        {shortId && <p className="mb-2 font-mono text-sm text-gold">Order {shortId.startsWith('#') ? shortId : `#${shortId}`}</p>}
         <h1 className="royal-title text-5xl sm:text-6xl">{title}</h1>
         <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-white/70 sm:text-base">{text}</p>
-        {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
+
+        {view === 'pay' && payment && (
+          <UpiPayPanel payment={payment} retry={retry} onSubmitted={() => { setRetry(false); setView('verifying'); setPollKey((key) => key + 1) }} />
+        )}
+
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          {(view === 'failed' || view === 'pending') && (
-            <button type="button" onClick={() => void retry()} disabled={retrying} className="royal-button disabled:opacity-60">
-              {retrying ? 'Opening payment…' : 'Try payment again'}
-            </button>
-          )}
           {view === 'missing' ? (
             <Link href={`/login?next=${encodeURIComponent(`/payment/status?order_id=${orderId}`)}`} className="royal-button">Sign in</Link>
           ) : (

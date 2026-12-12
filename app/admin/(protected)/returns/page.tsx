@@ -52,12 +52,12 @@ export default function ReturnsPage() {
   async function refund(row: ReturnWithOrder) {
     const suggested = row.items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
     const online = row.order.payment_status === 'paid'
-    const answer = window.prompt(`How much money to send back for ${formatOrderNumber(row.order)} (₹)?\n\n${online ? 'This order was paid online, so the money goes back through Cashfree.' : 'This order was not paid online. Send the money to the customer yourself (for example by UPI), then write it down here.'}`, String(suggested))
+    const answer = window.prompt(`How much money to send back for ${formatOrderNumber(row.order)} (₹)?\n\n${online ? 'This order was paid online by UPI. Send the money back from your UPI app first, then write it down here.' : 'This order was not paid online. Send the money to the customer yourself (for example by UPI), then write it down here.'}`, String(suggested))
     if (answer === null) return
     setBusy(row.id)
     try {
       const result = await adminRefundReturn(row.id, Number(answer))
-      toast.success(result.via === 'cashfree' ? `Money sent back through Cashfree (${result.status.toLowerCase()}).` : 'Saved. The refund is written down.')
+      toast.success('Saved. The refund is written down.')
       await load()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The refund did not work. Please try again.')
