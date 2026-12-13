@@ -3,6 +3,7 @@ import 'server-only'
 import type { Database, OrderItem, OrderStatus, PlaceOrderPayload } from '@/types'
 import { formatWeight } from './product-utils'
 import { formatOrderNumber } from './order-number'
+import { GOOGLE_REVIEW_URL } from './google-reviews'
 import {
   addressBlock, button, emailImage, emailLayout, escapeHtml, eyebrow, heading, infoBox, itemsTable, money, paragraph,
   progress, sectionTitle, siteUrl, totalsTable, type EmailLine,
@@ -247,12 +248,13 @@ function statusEmail({ order, items, status, stage }: StatusEmailInput) {
     ${itemsTable(lines)}
     ${totals(subtotal, Number(order.total_amount))}
     ${addressBlock('Delivering to', [order.customer_name, address])}
-    ${button(status === 'delivered' ? 'Order again' : 'View my order', status === 'delivered' ? `${url}/shop` : `${url}/account`)}`
+    ${button(status === 'delivered' ? 'Order again' : 'View my order', status === 'delivered' ? `${url}/shop` : `${url}/account`)}
+    ${status === 'delivered' ? `${paragraph('Enjoying your masalas? A quick Google review helps other home cooks find QMS.')}${button('Rate QMS on Google', GOOGLE_REVIEW_URL)}` : ''}`
 
   return {
     subject: copy.subject.replace('{id}', orderLabel),
     html: emailLayout({ preheader: `Order ${orderLabel}: ${copy.preheader}`, body, footerNote: helpNote }),
-    text: `QMS - Taste the Tradition\n\n${copy.heading}\n\nHi ${firstName}, ${copy.body}\nOrder ${orderLabel}\n\n${linesText(lines)}\n\nTotal: ${money(order.total_amount)}\nDelivering to: ${address}\n\n${url}/account\n\n${helpNote}`,
+    text: `QMS - Taste the Tradition\n\n${copy.heading}\n\nHi ${firstName}, ${copy.body}\nOrder ${orderLabel}\n\n${linesText(lines)}\n\nTotal: ${money(order.total_amount)}\nDelivering to: ${address}\n\n${url}/account\n${status === 'delivered' ? `\nRate QMS on Google: ${GOOGLE_REVIEW_URL}\n` : ''}\n${helpNote}`,
   }
 }
 

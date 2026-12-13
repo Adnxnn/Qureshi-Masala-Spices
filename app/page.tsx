@@ -21,6 +21,7 @@ import { getSiteConfigs } from '@/lib/site-config-server'
 import BannerSlot from '@/components/site/BannerSlot'
 import type { HomepageSectionId } from '@/lib/config-registry'
 import { getPublishedReviews } from '@/lib/reviews'
+import { getGoogleReviews, GOOGLE_REVIEW_URL } from '@/lib/google-reviews'
 import { isBestSeller } from '@/lib/product-utils'
 import { isSoldOut } from '@/lib/stock'
 import { isCombo } from '@/lib/combos'
@@ -39,7 +40,7 @@ const categories = [
 ]
 
 export default async function HomePage() {
-  const [products, recipes, settings, reviews] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings(), getPublishedReviews()])
+  const [products, recipes, settings, reviews, googleReviews] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings(), getPublishedReviews(), getGoogleReviews()])
   const { features, homepage_layout: layout, banners } = await getSiteConfigs()
   const available = products.filter(product => !isSoldOut(product))
   const combos = available.filter(product => isCombo(product))
@@ -126,7 +127,7 @@ export default async function HomePage() {
       <div className={styles.storyCopy}><p className={styles.eyebrow}>More than a meal</p><h2>Some stories<br />are told<br /><em>through flavour.</em></h2><p>A familiar aroma. A recipe passed around the family. One more serving shared across the table. These are the moments that inspire QMS.</p><p>We believe the right blend is the beginning of a meal worth remembering.</p><Link href="/our-story" className={styles.outlineButton}>Meet QMS <ArrowUpRight size={18} /></Link></div>
     </section>
     </>,
-    reviews: <HomeReviews reviews={reviews} />,
+    reviews: <HomeReviews reviews={reviews} google={googleReviews} reviewUrl={GOOGLE_REVIEW_URL} />,
     recipes: features.show_recipes && recipeSelection.length > 0 ? <section className={styles.recipeSection} aria-labelledby="home-recipes-title"><div className={styles.container}>
       <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>From spice to supper</p><h2 id="home-recipes-title">The next thing<br /><em>worth making.</em></h2></div><Link href="/recipes" className={styles.textLink}>See every recipe <ArrowUpRight size={18} /></Link></div>
       <div className={styles.recipeGrid}>{recipeSelection.map((recipe, index) => { const image = recipe.thumbnail_url || recipe.recipe_products?.[0]?.products?.image_url; return <Link href={`/recipes/${recipe.slug}`} key={recipe.id} className={styles.recipeCard}><div className={styles.recipeImage}>{image ? <Image src={image} alt="" fill sizes="(max-width: 767px) 82vw, 32vw" /> : <Leaf size={55} aria-hidden="true" />}<span>0{index + 1} / COOK WITH CHARACTER</span></div><div className={styles.recipeInfo}><p>{recipe.cuisine_or_category || (recipe.is_vegetarian ? 'Vegetarian' : 'From our kitchen')}{recipe.total_time ? <> <span aria-hidden="true">·</span> <Clock3 size={13} /> {recipe.total_time} min</> : null}</p><h3>{recipe.name}</h3><span>Explore recipe <ArrowUpRight size={18} /></span></div></Link> })}</div>
@@ -140,7 +141,7 @@ export default async function HomePage() {
           <Link href="/our-heritage" className={styles.editorialCard}><span className={styles.editorialTop}><Leaf size={23} aria-hidden="true" /><span>01 / Our heritage</span></span><h2>Recipes worth<br /><em>passing on.</em></h2><p>Meet the traditions and moments that inspire every blend.</p><span className={styles.textLink}>Explore our heritage <ArrowUpRight size={18} /></span></Link>
           <Link href="/stock-our-products" className={styles.editorialCard}><span className={styles.editorialTop}><Package size={23} aria-hidden="true" /><span>02 / For retailers</span></span><h2>Good flavour<br /><em>belongs everywhere.</em></h2><p>Bring QMS to your shelves.</p><span className={styles.textLink}>Stock our products <ArrowUpRight size={18} /></span></Link>
         </div>
-        <div className={styles.howToOrder}><div><p className={styles.eyebrow}>Simple, personal ordering</p><h2>Your kitchen.<br /><em>Our next destination.</em></h2><Link href="/shop" className={styles.orderCta}>Find your flavour <ArrowRight size={18} /></Link></div><ol><li><span>01</span><div><h3>Find your flavour</h3><p>Choose your spices, pack sizes and quantities.</p></div></li><li><span>02</span><div><h3>Share your details</h3><p>Review your cart and enter your delivery address.</p></div></li><li><span>03</span><div>{prepaid ? <><h3>Pay securely</h3><p>Pay online with UPI, card or netbanking. We confirm and pack your order straight away.</p></> : <><h3>Connect on WhatsApp</h3><p>Submit your order and confirm delivery and payment with our team. No payment is collected on this website.</p></>}</div></li></ol></div>
+        <div className={styles.howToOrder}><div><p className={styles.eyebrow}>Simple, personal ordering</p><h2>Your kitchen.<br /><em>Our next destination.</em></h2><Link href="/shop" className={styles.orderCta}>Find your flavour <ArrowRight size={18} /></Link></div><ol><li><span>01</span><div><h3>Find your flavour</h3><p>Choose your spices, pack sizes and quantities.</p></div></li><li><span>02</span><div><h3>Share your details</h3><p>Review your cart and enter your delivery address.</p></div></li><li><span>03</span><div>{prepaid ? <><h3>Pay by UPI</h3><p>Pay with GPay, PhonePe, Paytm or any UPI app. We confirm and pack your order as soon as your payment reaches us.</p></> : <><h3>Connect on WhatsApp</h3><p>Submit your order and confirm delivery and payment with our team. No payment is collected on this website.</p></>}</div></li></ol></div>
       </div>
     </section>
     </>,
