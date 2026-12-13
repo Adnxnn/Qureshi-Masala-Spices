@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { CheckCircle2, Clock, Copy, Loader2, Smartphone, XCircle } from 'lucide-react'
 import QRCode from 'qrcode'
 import { checkOrderPayment, resumeOrderPayment, submitUpiPayment } from '@/lib/actions'
-import { buildUpiLink, type PaymentStart } from '@/lib/upi'
+import { buildUpiAppLink, buildUpiLink, UPI_APPS, type PaymentStart } from '@/lib/upi'
 
 type View = 'checking' | 'pay' | 'verifying' | 'paid' | 'expired' | 'missing'
 
@@ -20,7 +20,13 @@ function UpiPayPanel({ payment, retry, onSubmitted }: { payment: PaymentStart; r
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [platform, setPlatform] = useState<'android' | 'ios' | 'desktop'>('desktop')
   const link = buildUpiLink(payment)
+
+  useEffect(() => {
+    const agent = navigator.userAgent
+    setPlatform(/android/i.test(agent) ? 'android' : /iphone|ipad|ipod/i.test(agent) ? 'ios' : 'desktop')
+  }, [])
 
   useEffect(() => {
     QRCode.toDataURL(link, { margin: 1, width: 240 }).then(setQr).catch(() => setQr(''))
@@ -61,14 +67,25 @@ function UpiPayPanel({ payment, retry, onSubmitted }: { payment: PaymentStart; r
       <p className="text-center text-sm text-white/60">Amount to pay</p>
       <p className="text-center font-display text-4xl text-gold">₹{amount}</p>
 
-      <a href={link} className="royal-button mt-5 flex w-full items-center justify-center gap-2">
-        <Smartphone size={18} aria-hidden="true" /> Pay with UPI app
-      </a>
-      <p className="mt-2 text-center text-xs text-white/45">Opens GPay, PhonePe, Paytm or any UPI app on this phone.</p>
+      {platform !== 'desktop' && (
+        <div className="mt-5">
+          <p className="mb-2 text-center text-xs text-white/55">Choose your UPI app:</p>
+          <div className="grid grid-cols-3 gap-2">
+            {UPI_APPS.map((app) => (
+              <a key={app.id} href={buildUpiAppLink(payment, app.id, platform)} className="royal-button flex min-h-11 items-center justify-center px-2 text-center text-sm">
+                {app.label}
+              </a>
+            ))}
+          </div>
+          <a href={link} className="mt-3 flex items-center justify-center gap-2 text-sm text-white/70 underline-offset-4 hover:text-gold hover:underline">
+            <Smartphone size={16} aria-hidden="true" /> Other UPI app (BHIM, bank app…)
+          </a>
+        </div>
+      )}
 
       {qr && (
         <div className="mt-5 flex flex-col items-center">
-          <p className="mb-2 text-xs text-white/55">On a computer? Scan with your phone:</p>
+          <p className="mb-2 text-xs text-white/55">{platform === 'desktop' ? 'Scan with any UPI app on your phone:' : 'Or scan this QR from another phone:'}</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={qr} alt={`UPI QR code to pay ₹${amount} to ${payment.upiId}`} width={200} height={200} className="rounded-lg bg-white p-2" />
         </div>
