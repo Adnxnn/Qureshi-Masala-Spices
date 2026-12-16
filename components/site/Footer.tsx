@@ -40,6 +40,7 @@ export default function Footer() {
         </div>
       ))}
     </nav>
+    <div className="footer-bottom"><p>QMS - QURESHI&apos;S MASALA SPICES · Proprietor: Noor Jahan Aslam · <a href="tel:+919591304747">+91 95913 04747</a> · <a href="mailto:qmsfoods@gmail.com">qmsfoods@gmail.com</a></p></div>
     <div className="footer-bottom"><p>© {new Date().getFullYear()} {footer.copyright || 'QMS'}</p><div className="flex gap-5"><Link href="/privacy-policy">Privacy</Link><Link href="/terms">Terms</Link></div></div>
   </div></footer>
 }
