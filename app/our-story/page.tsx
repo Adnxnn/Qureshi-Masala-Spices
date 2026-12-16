@@ -31,6 +31,7 @@ export default function OurStoryPage() {
     </section>
     <section className={styles.section}><p className={styles.eyebrow}>What matters to us</p><h2>Good food starts with care.</h2><div className={styles.cards}>{values.map(({ icon: Icon, title, text }) => <article key={title} className={styles.card}><Icon size={26} aria-hidden="true" /><h3>{title}</h3><p>{text}</p></article>)}</div></section>
     <section className={styles.section}><p className={styles.eyebrow}>Our process</p><h2>From ingredients to your kitchen.</h2><ol className={styles.steps}>{steps.map(([title, text], index) => <li key={title} className={styles.step}><span>0{index + 1}</span><div><h3>{title}</h3><p>{text}</p></div></li>)}</ol></section>
+    <section className={styles.section}><p className={styles.eyebrow}>About the business</p><h2>QMS - QURESHI&apos;S MASALA SPICES</h2><p>Legal name: Noor Jahan Aslam</p><p>Email: <a href="mailto:qmsfoods@gmail.com">qmsfoods@gmail.com</a></p><p>Phone: <a href="tel:+919591304747">+91 95913 04747</a></p></section>
     <section className={styles.cta}><h2>Make our story part of your table.</h2><p>Find a familiar favourite or try a new blend.</p><div className={styles.actions}><Link href="/shop" className="royal-button">Shop the collection</Link><Link href="/recipes" className="royal-button-secondary">Find a recipe</Link></div></section>
   </div></div>
 }
