@@ -16,6 +16,12 @@ const nextConfig = {
         destination: 'https://www.qmsfoods.in/:path*',
         permanent: true,
       },
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'qmsfoods\\.in' }],
+        destination: 'https://www.qmsfoods.in/:path*',
+        permanent: true,
+      },
       // An old copy of the homepage; send it to the real one.
       { source: '/site', destination: '/', permanent: true },
       { source: '/site/:path*', destination: '/', permanent: true },
