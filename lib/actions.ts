@@ -1036,16 +1036,26 @@ export async function checkOrderPayment(orderId: string) {
 // ============================================
 // RECIPES
 // ============================================
+// Published recipes are the same for every visitor: cached for two minutes and
+// refreshed whenever an admin saves (lib/revalidate.ts).
+const readPublishedRecipes = unstable_cache(
+  async (): Promise<any[]> => {
+    const { data, error } = await createPublicClient()
+      .from('recipes')
+      .select('*, recipe_products(*, products(*))')
+      .eq('is_published', true)
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    return data ?? []
+  },
+  ['published-recipes'],
+  { tags: [CATALOG_TAG], revalidate: 120 },
+)
+
 export async function getPublicRecipes() {
-  const supabase = createServerSupabaseClient()
-  const { data, error } = await supabase
-    .from('recipes')
-    .select('*, recipe_products(*, products(*))')
-    .eq('is_published', true)
-    .order('created_at', { ascending: false })
-  if (error) throw error
+  const data = await readPublishedRecipes()
   const settings = await getStoreSettings()
-  return (data ?? []).map((recipe: any) => filterRecipeProductWeights(recipe, settings))
+  return data.map((recipe: any) => filterRecipeProductWeights(recipe, settings))
 }
 
 function filterRecipeProductWeights<T extends { recipe_products?: any[] }>(recipe: T, settings: Awaited<ReturnType<typeof getStoreSettings>>): T {
