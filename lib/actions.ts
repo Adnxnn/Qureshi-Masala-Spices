@@ -1,8 +1,10 @@
 'use server'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from './revalidate'
 import { createClient } from '@supabase/supabase-js'
 import type { CartItem, User, OrderWithItems, PlaceOrderPayload, Product, ProductVariant, Database, PromoCode } from '@/types'
 import { createServerSupabaseClient } from './supabaseServer'
+import { unstable_cache } from 'next/cache'
+import { CATALOG_TAG, createPublicClient } from './public-data'
 import { calculateOrderTotal } from './utils'
 import { getSiteConfig } from './site-config-server'
 import { sendNewOrderWhatsAppAlert } from './whatsapp-server'
@@ -10,7 +12,7 @@ import { sendOrderEmails, sendOrderStatusEmail } from './order-emails'
 import { sendLowStockAlerts } from './inventory-alerts'
 import { ensureComboMania } from './combo-seed'
 import { attachBundles, comboSlugs, isCombo, COMBO_WEIGHT } from './combos'
-import { isMarkedOutOfStock } from './stock'
+import { comboRemaining, isMarkedOutOfStock, isSoldOut, variantStock } from './stock'
 import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
 import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
@@ -171,27 +173,37 @@ function isVisibleProduct(product: Product, now = Date.now()) {
   return true
 }
 
+// Active products, the same for every visitor: cached for a minute and refreshed
+// at once whenever an admin or an order changes anything (lib/revalidate.ts).
+const loadActiveProducts = unstable_cache(
+  async (): Promise<Product[]> => {
+    const { data, error } = await createPublicClient().from('products').select('*').eq('is_active', true).order('name')
+    if (error) throw error
+    return (data ?? []) as unknown as Product[]
+  },
+  ['active-products'],
+  { tags: [CATALOG_TAG], revalidate: 60 },
+)
+
 export async function getProducts(): Promise<Product[]> {
   await ensureComboMania()
-  const supabase = createServerSupabaseClient()
-  const { data, error } = await supabase
-    .from('products')
-    .select('*')
-    .eq('is_active', true)
-    .order('name')
-  if (error) throw error
-  const all = data as Product[]
+  const all = await loadActiveProducts()
   return attachBundles(applyStorefrontRules(all.filter((product) => isVisibleProduct(product)), await getStoreSettings()), all.filter((product) => isVisibleProduct(product)))
 }
 
+const loadProductRow = (slug: string) => unstable_cache(
+  async () => {
+    const { data, error } = await createPublicClient().from('products').select('*').eq('slug', slug).single()
+    if (error) throw error
+    return data as unknown as Product
+  },
+  ['product-row', slug],
+  { tags: [CATALOG_TAG], revalidate: 60 },
+)()
+
 export async function getProductBySlug(slug: string) {
   const supabase = createServerSupabaseClient()
-  const { data, error } = await supabase
-    .from('products')
-    .select('*')
-    .eq('slug', slug)
-    .single()
-  if (error) throw error
+  const data = await loadProductRow(slug)
   if (!isVisibleProduct(data as Product)) return null
   const product = applyStorefrontRules([data as Product], await getStoreSettings())[0] ?? null
   if (!product || !isCombo(product) || comboSlugs(product).length === 0) return product
@@ -901,6 +913,36 @@ export async function getUserOrders() {
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
   return data as OrderWithItems[]
+}
+
+// "Order again": the items of one of the signed-in customer's own orders, as they are
+// sold today. Items that are sold out, hidden or no longer in that pack size are left out
+// and named in skipped; quantities are capped at what is in stock.
+export async function getReorderItems(orderId: string): Promise<{ items: Array<{ product: Product; variant: ProductVariant; quantity: number }>; skipped: string[] }> {
+  const empty = { items: [], skipped: [] as string[] }
+  if (!/^[0-9a-f-]{36}$/i.test(String(orderId))) return empty
+  const user = await getCurrentUser()
+  if (!user) return empty
+  const { data: order } = await createServerSupabaseClient()
+    .from('orders')
+    .select('id, order_items(product_id, product_name, variant_weight_grams, quantity, unit_price)')
+    .eq('id', orderId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+  if (!order) return empty
+  const catalog = await getProducts()
+  const items: Array<{ product: Product; variant: ProductVariant; quantity: number }> = []
+  const skipped: string[] = []
+  for (const line of ((order as any).order_items ?? []) as Array<{ product_id: string; product_name: string; variant_weight_grams: number; quantity: number; unit_price: number }>) {
+    // Combo orders also hold free "(in Combo)" pack lines used for stock: the combo itself is re-added instead.
+    if (Number(line.unit_price) === 0 && /\(in combo\)/i.test(line.product_name)) continue
+    const product = catalog.find((entry) => entry.id === line.product_id)
+    const variant = product?.variants.find((entry) => entry.weight_grams === line.variant_weight_grams)
+    const room = product && variant ? (product.bundle?.length ? comboRemaining([], product) : variantStock(product, variant)) : 0
+    if (!product || !variant || isSoldOut(product) || room < 1) { skipped.push(line.product_name); continue }
+    items.push({ product, variant, quantity: Math.min(Math.max(1, Math.floor(Number(line.quantity) || 1)), room) })
+  }
+  return { items, skipped }
 }
 
 export async function getCheckoutOptions(): Promise<{ prepaid: boolean }> {

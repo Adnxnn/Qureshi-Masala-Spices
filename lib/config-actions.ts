@@ -1,7 +1,8 @@
 'use server'
 
 import { cookies } from 'next/headers'
-import { revalidatePath, revalidateTag } from 'next/cache'
+import { revalidateTag } from 'next/cache'
+import { revalidatePath } from './revalidate'
 import { requireAdminContext } from './admin-auth'
 import { logActivity } from './activity'
 import { getConfigGroup, validateConfig, withDefaults } from './config-registry'

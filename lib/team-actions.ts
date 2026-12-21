@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from './revalidate'
 import { requireAdminContext } from './admin-auth'
 import { logActivity } from './activity'
 import { ADMIN_ROLES, ROLE_LABELS, can, normaliseRole, type AdminRole, type Permission } from './permissions'

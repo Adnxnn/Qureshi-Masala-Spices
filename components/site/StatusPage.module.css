@@ -1,0 +1,18 @@
+.page { background: var(--qms-paper); color: var(--qms-ink); min-height: 62vh; display: grid; place-items: center; padding: 72px 24px; text-align: center; }
+.inner { max-width: 620px; }
+.page p.code { font-family: var(--font-display); font-weight: 800; font-size: clamp(88px, 16vw, 170px); line-height: .9; letter-spacing: -.05em; color: var(--qms-chilli); text-shadow: 5px 5px 0 var(--qms-ink); margin: 0; }
+.page p.chip { display: inline-block; color: var(--qms-ink); background: var(--qms-turmeric); border: 2px solid var(--qms-ink); border-radius: 999px; padding: 5px 12px; font-size: 11px; line-height: 1.4; font-weight: 800; text-transform: uppercase; letter-spacing: .14em; margin: 0 0 18px; }
+.page h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 5vw, 46px); line-height: 1.08; letter-spacing: -.03em; margin: 18px 0 12px; }
+.page p { color: #5d4a3b; font-size: 17px; line-height: 1.7; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 30px; }
+.actions a, .actions button { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border: 2px solid var(--qms-ink); border-radius: 999px; background: #fffdf8; box-shadow: 3px 3px 0 var(--qms-ink); font: inherit; font-weight: 800; font-size: 15px; color: var(--qms-ink); cursor: pointer; }
+.actions .primary { background: var(--qms-chilli); color: #fff4e0; }
+.actions a:hover, .actions button:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--qms-ink); }
+.actions a:focus-visible, .actions button:focus-visible { outline: 3px solid var(--qms-chilli); outline-offset: 3px; }
+.dots { display: flex; justify-content: center; gap: 10px; opacity: 0; animation: show .2s .45s forwards; }
+.dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--qms-ink); background: var(--qms-turmeric); animation: bounce 1s infinite ease-in-out; }
+.dots span:nth-child(2) { background: var(--qms-chilli); animation-delay: .15s; }
+.dots span:nth-child(3) { background: var(--qms-leaf); animation-delay: .3s; }
+@keyframes show { to { opacity: 1; } }
+@keyframes bounce { 0%, 80%, 100% { transform: translateY(0); } 40% { transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .dots span { animation: none; } .actions a:hover, .actions button:hover { transform: none; } }

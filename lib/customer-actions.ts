@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from './revalidate'
 import { requireAdminContext } from './admin-auth'
 import { logActivity } from './activity'
 import { countsTowardsSpend, customerSegment, isInactive, type CustomerSegment } from './customers'

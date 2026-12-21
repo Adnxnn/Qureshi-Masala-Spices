@@ -1,5 +1,5 @@
 import 'server-only'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from './revalidate'
 import { logActivity, type AdminActor } from './activity'
 import { formatOrderNumber } from './order-number'
 import { isEmailableStatus, sendOrderStatusEmail } from './order-emails'

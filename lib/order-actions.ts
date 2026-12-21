@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from './revalidate'
 import { requireAdminContext } from './admin-auth'
 import { logActivity } from './activity'
 import { adminUpdateOrderStatus } from './admin-actions'

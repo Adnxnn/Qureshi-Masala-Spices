@@ -228,3 +228,8 @@
 .bundleImage { flex: none; width: 48px; height: 48px; object-fit: contain; border-radius: 8px; background: #fff3d4; }
 .comboPackText { margin: 0 0 20px; font-size: 14px; }
 @media (max-width: 520px) { .bundle ul { grid-template-columns: 1fr; } }
+
+/* Out of stock: ask to be told on WhatsApp when it is back */
+.notify { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0 18px; padding: 0 18px; border: 2px solid var(--qms-ink); border-radius: 999px; background: #fffdf8; box-shadow: 3px 3px 0 var(--qms-ink); color: var(--qms-ink); font-size: 14px; font-weight: 800; }
+.notify:hover { background: var(--qms-blush); }
+.notify:focus-visible { outline: 3px solid var(--qms-chilli); outline-offset: 3px; }

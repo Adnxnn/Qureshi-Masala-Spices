@@ -2,11 +2,12 @@
 
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import { Check, LogOut, MapPin, PackageCheck, UserRound, XCircle } from 'lucide-react'
-import { getCurrentUser, getUserOrders, resumeOrderPayment, updateUserProfile } from '@/lib/actions'
+import { getCurrentUser, getReorderItems, getUserOrders, resumeOrderPayment, updateUserProfile } from '@/lib/actions'
+import { useCart } from '@/lib/cart'
 import { openCashfreeCheckout } from '@/lib/cashfree-client'
 import { getMyReturns, getReturnSettings, requestReturn, type OrderReturn } from '@/lib/return-actions'
 import { formatOrderNumber } from '@/lib/order-number'
@@ -235,6 +236,34 @@ export default function AccountPage() {
 function AccountContent() {
   const [user, setUser] = useState<User | null>(null)
   const [orders, setOrders] = useState<OrderWithItems[]>([])
+  const router = useRouter()
+  const [reorderingId, setReorderingId] = useState('')
+
+  // Puts the items of an earlier order back in the bag, as they are sold today.
+  async function orderAgain(orderId: string) {
+    setReorderingId(orderId)
+    try {
+      const { items, skipped } = await getReorderItems(orderId)
+      if (items.length === 0) {
+        toast.error('Sorry, the items from this order are not available right now.')
+        return
+      }
+      const current = useCart.getState().items
+      const merged = [...current]
+      for (const item of items) {
+        const index = merged.findIndex((line) => line.product.id === item.product.id && line.variant.weight_grams === item.variant.weight_grams)
+        if (index >= 0) merged[index] = { ...merged[index], product: item.product, variant: item.variant, quantity: Math.max(merged[index].quantity, item.quantity) }
+        else merged.push({ product: item.product, variant: item.variant, quantity: item.quantity })
+      }
+      useCart.setState({ items: merged })
+      toast.success(skipped.length ? `Added to your bag. Not available now: ${skipped.join(', ')}.` : 'Added to your bag.')
+      router.push('/order')
+    } catch {
+      toast.error('Could not add these items. Please try again.')
+    } finally {
+      setReorderingId('')
+    }
+  }
   const [returnSettings, setReturnSettings] = useState<ReturnSettings | null>(null)
   const [returns, setReturns] = useState<OrderReturn[]>([])
   const [loading, setLoading] = useState(true)
@@ -423,7 +452,10 @@ function AccountContent() {
                         <p className="font-mono text-sm text-gold">{formatOrderNumber(order)}</p>
                         <p className="mt-1 text-xs text-white/55">{formatDate(order.created_at)}</p>
                       </div>
-                      <p className="font-display text-2xl text-cream">{formatCurrency(Number(order.total_amount))}</p>
+                      <div className="flex flex-col items-end gap-2">
+                        <p className="font-display text-2xl text-cream">{formatCurrency(Number(order.total_amount))}</p>
+                        {order.status !== 'awaiting_payment' && order.status !== 'cancelled' && <button type="button" onClick={() => void orderAgain(order.id)} disabled={reorderingId === order.id} className="inline-flex min-h-11 items-center rounded-full border border-gold/60 px-4 text-sm font-semibold text-gold hover:bg-gold/10 disabled:opacity-60">{reorderingId === order.id ? 'Adding…' : 'Order again'}</button>}
+                      </div>
                     </div>
 
                     <OrderTracker status={order.status} paymentStatus={order.payment_status} orderId={order.id} />

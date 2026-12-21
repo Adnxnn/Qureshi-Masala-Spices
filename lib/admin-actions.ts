@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from './revalidate'
 import { getStoreSettings } from '@/lib/store-settings'
 import { requireAdminContext } from '@/lib/admin-auth'
 import { getSiteConfig } from '@/lib/site-config-server'

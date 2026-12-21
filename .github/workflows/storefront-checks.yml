@@ -1,19 +1,16 @@
-name: Storefront checks
-
+﻿name: Storefront checks
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  typecheck:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,5 +18,12 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx tsc --noEmit
-
+      # sharp is only used for local image work; Next downloads its own copy on Vercel.
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Unit tests (stock, combos, pricing, WhatsApp conversations)
+        run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'

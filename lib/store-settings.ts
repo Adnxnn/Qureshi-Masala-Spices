@@ -1,7 +1,8 @@
 import 'server-only'
 import { isCombo } from './combos'
 
-import { createServerSupabaseClient } from '@/lib/supabaseServer'
+import { unstable_cache } from 'next/cache'
+import { CATALOG_TAG, createPublicClient } from '@/lib/public-data'
 import { PACK_WEIGHTS, type ActiveDeal, type ProcessStep, type Product, type StoreSettings } from '@/types'
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -23,22 +24,23 @@ function parseSteps(value: unknown): ProcessStep[] {
     .filter((step) => step.title)
 }
 
+// Shared by every visitor: cached for a minute, refreshed when an admin saves.
+const readSettingsRow = unstable_cache(
+  async (): Promise<any> => {
+    const { data, error } = await (createPublicClient() as any).from('store_settings').select('*').eq('id', 1).maybeSingle()
+    if (error) throw new Error(error.message)
+    return data ?? null
+  },
+  ['store-settings-row'],
+  { tags: [CATALOG_TAG], revalidate: 60 },
+)
+
 // If the settings row can't be read, fall back to "open, all sizes" so a
 // database hiccup never takes the shop offline.
 export async function getStoreSettings(): Promise<StoreSettings> {
   try {
-    const supabase = createServerSupabaseClient()
-    const { data, error } = await (supabase as any)
-      .from('store_settings')
-      .select('*')
-      .eq('id', 1)
-      .maybeSingle()
-
-    if (error || !data) {
-      if (error) console.error('[store-settings] read failed:', error.message)
-      return DEFAULT_STORE_SETTINGS
-    }
-
+    const data = await readSettingsRow()
+    if (!data) return DEFAULT_STORE_SETTINGS
     return {
       accepting_orders: data.accepting_orders !== false,
       closed_message: data.closed_message ?? null,
