@@ -6,9 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import { Check, LogOut, MapPin, PackageCheck, UserRound, XCircle } from 'lucide-react'
-import { getCurrentUser, getReorderItems, getUserOrders, resumeOrderPayment, updateUserProfile } from '@/lib/actions'
+import { getCurrentUser, getReorderItems, getUserOrders, updateUserProfile } from '@/lib/actions'
 import { useCart } from '@/lib/cart'
-import { openCashfreeCheckout } from '@/lib/cashfree-client'
 import { getMyReturns, getReturnSettings, requestReturn, type OrderReturn } from '@/lib/return-actions'
 import { formatOrderNumber } from '@/lib/order-number'
 import { signOutEverywhere } from '@/components/site/AccountMenu'
@@ -75,29 +74,13 @@ function formatWeight(grams: number) {
   return grams === 1 ? 'combo of 4' : grams >= 1000 ? `${grams / 1000}kg` : `${grams}g`
 }
 
-function CompletePayment({ orderId }: { orderId: string }) {
-  const [busy, setBusy] = useState(false)
-  async function pay() {
-    setBusy(true)
-    const result = await resumeOrderPayment(orderId)
-    if ('error' in result) {
-      toast.error(result.error)
-      setBusy(false)
-      return
-    }
-    try {
-      await openCashfreeCheckout(result.payment)
-    } catch {
-      toast.error('The payment window could not open. Please try again.')
-      setBusy(false)
-    }
-  }
+function CompletePayment({ orderId, verifying }: { orderId: string; verifying: boolean }) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-white/85">{STATUS_TEXT.awaiting_payment}</p>
-      <button type="button" onClick={() => void pay()} disabled={busy} className="royal-button shrink-0 disabled:opacity-60">
-        {busy ? 'Opening…' : 'Complete payment'}
-      </button>
+      <p className="text-sm text-white/85">{verifying ? 'We are checking your UPI payment. Your order will be confirmed soon.' : STATUS_TEXT.awaiting_payment}</p>
+      {!verifying && (
+        <Link href={`/payment/status?order_id=${orderId}`} className="royal-button shrink-0">Complete payment</Link>
+      )}
     </div>
   )
 }
@@ -185,7 +168,7 @@ function OrderExtras({ order, returnSettings, returns, onRequested }: { order: O
 }
 
 function OrderTracker({ status, paymentStatus, orderId }: { status: OrderStatus; paymentStatus?: string; orderId: string }) {
-  if (status === 'awaiting_payment') return <CompletePayment orderId={orderId} />
+  if (status === 'awaiting_payment') return <CompletePayment orderId={orderId} verifying={paymentStatus === 'verifying'} />
   if (status === 'cancelled') {
     const note =
       paymentStatus === 'expired'

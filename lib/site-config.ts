@@ -1,8 +1,8 @@
 export const SITE = {
   name: "QMS",
   tagline: 'Pure Flavour, Endless Taste',
-  whatsappNumber: '918762117816',
-  email: 'connect@qmsfoods.in',
+  whatsappNumber: '919591304747',
+  email: 'qmsfoods@gmail.com',
   instagram: 'https://www.instagram.com/qmsfoods/',
 } as const
 

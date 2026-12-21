@@ -146,7 +146,7 @@ export default function EmailConfirmedPage() {
 
         {hasError ? (
           <p className="mt-6 text-xs leading-5 text-white/40">
-            Still unable to sign in? Contact connect@qmsfoods.in.
+            Still unable to sign in? Contact qmsfoods@gmail.com.
           </p>
         ) : null}
       </section>

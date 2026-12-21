@@ -6,7 +6,7 @@ import { MENU, type MenuId } from './whatsapp-inbox'
 import { sendWhatsAppText, whatsAppAdminNumber } from './whatsapp-server'
 
 // Customer requests from the QMS WhatsApp menu, stored in public.support_requests
-// (migration 019, admin-only). Every request is also sent to the QMS team by
+// (migration 020, admin-only). Every request is also sent to the QMS team by
 // email and, when possible, WhatsApp. Nothing here throws.
 
 export type SupportMessage = { at: string; text: string }

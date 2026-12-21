@@ -349,7 +349,7 @@ export const CONFIG_GROUPS = [
       gstin: '',
       fssai: '',
       phone: '',
-      email: 'connect@qmsfoods.in',
+      email: 'qmsfoods@gmail.com',
       tax_note: 'Prices include all applicable taxes.',
       footer_note: 'Thank you for cooking with QMS.',
     },
@@ -415,15 +415,15 @@ export const CONFIG_GROUPS = [
     fields: [
       { name: 'minimum_order_amount', label: 'Minimum order amount (₹, after discounts)', type: 'number', min: 0, max: 100000, step: 1 },
       { name: 'payment_window_minutes', label: 'Minutes a customer has to pay online', type: 'number', min: 15, max: 120, step: 1, help: 'If they do not pay in time, the order is cancelled and the stock is freed.' },
-      { name: 'whatsapp_number', label: 'WhatsApp number', type: 'phone', maxLength: 15, required: true, help: 'Start with the country code. Use only numbers, like 918762117816.' },
+      { name: 'whatsapp_number', label: 'WhatsApp number', type: 'phone', maxLength: 15, required: true, help: 'Start with the country code. Use only numbers, like 919591304747.' },
       { name: 'contact_email', label: 'Email customers can write to', type: 'email', maxLength: 120, required: true },
       { name: 'instagram_url', label: 'Instagram page link', type: 'url', maxLength: 200 },
     ],
     defaults: {
       minimum_order_amount: 299,
       payment_window_minutes: 30,
-      whatsapp_number: '918762117816',
-      contact_email: 'connect@qmsfoods.in',
+      whatsapp_number: '919591304747',
+      contact_email: 'qmsfoods@gmail.com',
       instagram_url: 'https://www.instagram.com/qmsfoods/',
     },
   },
@@ -485,7 +485,7 @@ export function withDefaults(group: ConfigGroup, value: unknown): Record<string,
       const list = Array.isArray(raw) ? raw : []
       result[field.name] = field.fixedItems ? completeFixedList(list, group.defaults[field.name] as any[]) : list
     } else {
-      result[field.name] = typeof raw === 'string' && OLD_CONTACT_EMAIL.test(raw.trim()) ? 'connect@qmsfoods.in'
+      result[field.name] = typeof raw === 'string' && OLD_CONTACT_EMAIL.test(raw.trim()) ? 'qmsfoods@gmail.com'
         : typeof raw === 'string' && OLD_INSTAGRAM.test(raw.trim()) ? 'https://www.instagram.com/qmsfoods/'
         : raw
     }

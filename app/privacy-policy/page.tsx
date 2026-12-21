@@ -137,7 +137,7 @@ export default async function PrivacyPolicyPage() {
                 Email: <Link href={`mailto:${contact_email}`} className="text-gold hover:underline">{contact_email}</Link>
               </p>
               <p>
-                Phone: <Link href="tel:+918762117816" className="text-gold hover:underline">+91 87621 17816</Link>
+                Phone: <Link href="tel:+919591304747" className="text-gold hover:underline">+91 95913 04747</Link>
               </p>
               <p>
                 Or visit our <Link href="/contact" className="text-gold hover:underline">Contact page</Link>

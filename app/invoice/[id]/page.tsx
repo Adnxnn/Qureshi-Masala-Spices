@@ -21,6 +21,7 @@ const PAYMENT_TEXT: Record<string, string> = {
   refund_pending: 'Paid online · refund in progress',
   not_required: 'Payment arranged with QMS',
   awaiting: 'Awaiting payment',
+  verifying: 'UPI payment being checked',
   failed: 'Payment not completed',
   expired: 'Payment not completed',
 }

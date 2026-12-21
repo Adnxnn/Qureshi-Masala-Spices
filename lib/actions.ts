@@ -15,8 +15,9 @@ import { attachBundles, comboSlugs, isCombo, COMBO_WEIGHT } from './combos'
 import { comboRemaining, isMarkedOutOfStock, isSoldOut, variantStock } from './stock'
 import { applyDeal, applyStorefrontRules, getActiveDeal, getStoreSettings } from './store-settings'
 import { formatWeight } from './product-utils'
-import { createCashfreeOrder, getCashfreeConfig, isCashfreeConfigured, type CashfreeMode } from './cashfree'
-import { syncOrderPayment } from './payments'
+import { getUpiConfig, isUpiConfigured, normaliseUtr, type PaymentStart } from './upi'
+import { formatOrderNumber } from './order-number'
+import { sendWhatsAppText, whatsAppAdminNumber } from './whatsapp-server'
 import { requireAdminContext } from './admin-auth'
 import { applyPromotions, type EngineResult } from './promotions'
 import { loadActivePromotions, loadCustomerContext } from './promotions-server'
@@ -581,7 +582,7 @@ export async function updateUserProfile(formData: {
 // ============================================
 // ORDERS
 // ============================================
-export type PaymentStart = { sessionId: string; mode: CashfreeMode }
+export type { PaymentStart }
 
 export type PlaceOrderResult =
   | { success: true; order: Database['public']['Tables']['orders']['Row']; payment?: PaymentStart }
@@ -642,8 +643,8 @@ export async function placeOrder(
 
     // Prepaid mode: every order must be paid online before it counts.
     const prepaid = storeSettings.online_payments_enabled
-    if (prepaid && !isCashfreeConfigured()) {
-      console.error('[placeOrder] online payments are on but Cashfree keys are missing')
+    if (prepaid && !isUpiConfigured()) {
+      console.error('[placeOrder] online payments are on but UPI_ID is not valid')
       return { success: false, error: 'Online payment is temporarily unavailable. Please try again shortly.' }
     }
 
@@ -798,37 +799,23 @@ export async function placeOrder(
       const expiresAt = new Date(Date.now() + business.payment_window_minutes * 60 * 1000)
       await (adminSupabase as any)
         .from('orders')
-        .update({ payment_provider: 'cashfree', payment_expires_at: expiresAt.toISOString() })
+        .update({ payment_provider: 'upi', payment_expires_at: expiresAt.toISOString() })
         .eq('id', order.id)
 
-      try {
-        const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.qmsfoods.in').replace(/\/$/, '')
-        const cfOrder = await createCashfreeOrder({
+      // The customer pays on the /payment/status page (UPI QR or app link).
+      const upi = getUpiConfig()!
+      revalidatePath('/account')
+      return {
+        success: true,
+        order,
+        payment: {
           orderId: order.id,
+          orderLabel: formatOrderNumber(order),
+          upiId: upi.upiId,
+          payeeName: upi.payeeName,
           amount: Number(order.total_amount),
-          customerId: user.id,
-          customerName: formData.customer_name,
-          customerEmail: formData.customer_email,
-          customerPhone: formData.customer_phone,
-          returnUrl: `${siteUrl}/payment/status?order_id=${order.id}`,
-          notifyUrl: `${siteUrl}/api/payments/cashfree/webhook`,
-          expiresAt,
-        })
-        await (adminSupabase as any)
-          .from('orders')
-          .update({ payment_session_id: cfOrder.payment_session_id })
-          .eq('id', order.id)
-
-        revalidatePath('/account')
-        return {
-          success: true,
-          order,
-          payment: { sessionId: cfOrder.payment_session_id, mode: getCashfreeConfig()!.mode },
-        }
-      } catch (paymentError) {
-        console.error('[placeOrder] Cashfree order creation failed:', paymentError)
-        await (adminSupabase as any).rpc('release_unpaid_order', { p_order_id: order.id, p_payment_status: 'failed' })
-        return { success: false, error: 'We could not start the payment. Nothing was charged. Please try again.' }
+          expiresAt: expiresAt.toISOString(),
+        },
       }
     }
 
@@ -947,7 +934,7 @@ export async function getReorderItems(orderId: string): Promise<{ items: Array<{
 
 export async function getCheckoutOptions(): Promise<{ prepaid: boolean }> {
   const settings = await getStoreSettings()
-  return { prepaid: settings.online_payments_enabled && isCashfreeConfigured() }
+  return { prepaid: settings.online_payments_enabled && isUpiConfigured() }
 }
 
 async function getOwnedOrder(orderId: string) {
@@ -955,40 +942,93 @@ async function getOwnedOrder(orderId: string) {
   if (!user || !/^[0-9a-f-]{36}$/i.test(orderId)) return null
   const { data } = await (createAdminSupabaseClient() as any)
     .from('orders')
-    .select('id, user_id, status, payment_status, payment_session_id, payment_expires_at, total_amount')
+    .select('id, user_id, order_number, status, payment_status, payment_reference, payment_expires_at, total_amount')
     .eq('id', orderId)
     .maybeSingle()
   return data && data.user_id === user.id ? data : null
 }
 
-// Re-open the Cashfree payment window for an unpaid order (e.g. the
-// customer closed it or the payment failed) while the order is still held.
+// UPI payment details for an unpaid order that is still held.
 export async function resumeOrderPayment(
   orderId: string,
 ): Promise<{ success: true; payment: PaymentStart } | { success: false; error: string }> {
   const order = await getOwnedOrder(orderId)
-  const config = getCashfreeConfig()
-  if (!order || !config) return { success: false, error: 'This order could not be found.' }
-  if (order.status !== 'awaiting_payment' || !order.payment_session_id) {
+  const upi = getUpiConfig()
+  if (!order || !upi) return { success: false, error: 'This order could not be found.' }
+  if (order.status !== 'awaiting_payment' || !['awaiting', 'failed'].includes(order.payment_status)) {
     return { success: false, error: 'This order no longer needs payment.' }
   }
   if (order.payment_expires_at && new Date(order.payment_expires_at).getTime() < Date.now()) {
     return { success: false, error: 'The payment window for this order has closed. Please place a new order.' }
   }
-  return { success: true, payment: { sessionId: order.payment_session_id, mode: config.mode } }
+  return {
+    success: true,
+    payment: {
+      orderId: order.id,
+      orderLabel: formatOrderNumber(order),
+      upiId: upi.upiId,
+      payeeName: upi.payeeName,
+      amount: Number(order.total_amount),
+      expiresAt: order.payment_expires_at ?? null,
+    },
+  }
+}
+
+// Late UTRs are accepted for a few minutes after the window, matching the
+// grace period of the unpaid-order sweep.
+const UTR_GRACE_MS = 5 * 60 * 1000
+
+// The customer says they paid and gives the UTR from their UPI app. The order
+// waits for the owner to check the money arrived.
+export async function submitUpiPayment(
+  orderId: string,
+  utrInput: string,
+): Promise<{ success: true } | { success: false; error: string }> {
+  const order = await getOwnedOrder(orderId)
+  if (!order) return { success: false, error: 'This order could not be found.' }
+  const utr = normaliseUtr(utrInput ?? '')
+  if (!utr) return { success: false, error: 'Enter the 12-digit UTR / UPI reference number from your UPI app.' }
+  if (order.status !== 'awaiting_payment' || !['awaiting', 'failed'].includes(order.payment_status)) {
+    return { success: false, error: 'This order no longer needs payment.' }
+  }
+  if (order.payment_expires_at && new Date(order.payment_expires_at).getTime() + UTR_GRACE_MS < Date.now()) {
+    return { success: false, error: 'The payment window for this order has closed. If money was taken, contact us with your UTR.' }
+  }
+
+  const { data, error } = await (createAdminSupabaseClient() as any)
+    .from('orders')
+    .update({ payment_status: 'verifying', payment_reference: utr })
+    .eq('id', order.id)
+    .eq('status', 'awaiting_payment')
+    .in('payment_status', ['awaiting', 'failed'])
+    .select('id')
+    .maybeSingle()
+
+  if (error) {
+    if (error.code === '23505') return { success: false, error: 'This UTR has already been used for another order.' }
+    console.error('[submitUpiPayment] update failed:', error)
+    return { success: false, error: 'We could not save your payment details. Please try again.' }
+  }
+  if (!data) return { success: false, error: 'This order no longer needs payment.' }
+
+  const admin = whatsAppAdminNumber()
+  if (admin) {
+    await sendWhatsAppText(
+      admin,
+      `UPI payment to check: order ${formatOrderNumber(order)}, Rs ${Number(order.total_amount).toLocaleString('en-IN')}, UTR ${utr}. Check your UPI app, then press "Payment received" in Admin > Orders.`,
+    ).catch((alertError) => console.error('[submitUpiPayment] WhatsApp alert failed:', alertError))
+  }
+  revalidatePath('/account')
+  revalidatePath('/admin/orders')
+  return { success: true }
 }
 
 export async function checkOrderPayment(orderId: string) {
   const order = await getOwnedOrder(orderId)
   if (!order) return null
-  if (!isCashfreeConfigured()) {
-    return { orderStatus: order.status as OrderWithItems['status'], paymentStatus: order.payment_status ?? 'not_required' }
-  }
-  try {
-    return await syncOrderPayment(order.id)
-  } catch (error) {
-    console.error('[checkOrderPayment] sync failed:', error)
-    return { orderStatus: order.status as OrderWithItems['status'], paymentStatus: order.payment_status ?? 'awaiting' }
+  return {
+    orderStatus: order.status as OrderWithItems['status'],
+    paymentStatus: (order.payment_status ?? 'not_required') as NonNullable<OrderWithItems['payment_status']>,
   }
 }
 

@@ -63,7 +63,7 @@ export default function SupportRequests() {
       {state && !state.ready && (
         <div role="status" className="mt-4 rounded-xl bg-[#fdf0d5] p-4 text-[15px] leading-6 text-[#93500a]">
           <p className="font-bold">One-time set-up needed</p>
-          <p className="mt-1">Open Supabase → SQL Editor, paste the file <code>supabase/migrations/019_support_requests.sql</code> and press Run. Until then, requests are only emailed to you.</p>
+          <p className="mt-1">Open Supabase → SQL Editor, paste the file <code>supabase/migrations/020_support_requests.sql</code> and press Run. Until then, requests are only emailed to you.</p>
         </div>
       )}
       {state?.ready && state.requests.length === 0 && <p className="mt-4 text-[15px] text-[#4a3d30]">{tab === 'open' ? 'No open requests. 🎉' : 'Nothing here yet.'}</p>}

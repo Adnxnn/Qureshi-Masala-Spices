@@ -154,7 +154,7 @@ export function emailLayout({ preheader, body, footerNote }: { preheader: string
           ${footerNote ? `<div style="margin-bottom:14px;">${footerNote}</div>` : ''}
           <div>${link('Shop spices', '/shop')} &nbsp;·&nbsp; ${link('Combo Mania', '/combo-mania')} &nbsp;·&nbsp; ${link('My orders', '/account')}</div>
           <div style="margin-top:14px;">Small-batch masalas, made in Coorg, Karnataka</div>
-          <div><a href="mailto:connect@qmsfoods.in" style="color:${C.muted};">connect@qmsfoods.in</a> &nbsp;·&nbsp; <a href="${url}" style="color:${C.muted};">qmsfoods.in</a></div>
+          <div><a href="mailto:qmsfoods@gmail.com" style="color:${C.muted};">qmsfoods@gmail.com</a> &nbsp;·&nbsp; <a href="${url}" style="color:${C.muted};">qmsfoods.in</a></div>
         </td></tr>
       </table>
     </td></tr>

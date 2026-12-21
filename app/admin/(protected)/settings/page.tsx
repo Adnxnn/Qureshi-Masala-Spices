@@ -44,7 +44,7 @@ function Toggle({
   )
 }
 
-type SettingsWithPayments = StoreSettings & { cashfree: { configured: boolean; mode: 'sandbox' | 'production' | null } }
+type SettingsWithPayments = StoreSettings & { upi: { configured: boolean; upiId: string | null } }
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<SettingsWithPayments | null>(null)
@@ -164,16 +164,16 @@ export default function AdminSettingsPage() {
       <section className="mb-6 rounded-xl border border-white/10 bg-dark p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-white">Pay online (Cashfree)</h2>
+            <h2 className="text-lg font-semibold text-white">Pay online (UPI)</h2>
             <p className="mt-1 text-base leading-6 text-white/60">
               {settings.online_payments_enabled
                 ? 'ON: customers must pay online before you get the order.'
                 : 'OFF: orders come to you as requests. You confirm them on WhatsApp.'}
             </p>
-            <p className={`mt-2 text-sm ${settings.cashfree.configured ? 'text-green-600' : 'text-amber-700'}`}>
-              {settings.cashfree.configured
-                ? `Cashfree keys found · ${settings.cashfree.mode === 'production' ? 'LIVE mode' : 'TEST (sandbox) mode'}`
-                : 'Payment keys are not added yet. Ask your website helper to add them in Vercel. Then you can turn this on.'}
+            <p className={`mt-2 text-sm ${settings.upi.configured ? 'text-green-600' : 'text-amber-700'}`}>
+              {settings.upi.configured
+                ? `Payments go to UPI ID ${settings.upi.upiId}. You check each payment in your UPI app.`
+                : 'The UPI ID is not valid. Ask your website helper to set UPI_ID in Vercel. Then you can turn this on.'}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -181,7 +181,7 @@ export default function AdminSettingsPage() {
             <Toggle
               label="Pay online"
               checked={settings.online_payments_enabled}
-              disabled={saving !== null || (!settings.cashfree.configured && !settings.online_payments_enabled)}
+              disabled={saving !== null || (!settings.upi.configured && !settings.online_payments_enabled)}
               onChange={(next) =>
                 void save('payments', { online_payments_enabled: next }, next ? 'Pay online is ON.' : 'Pay online is OFF.')
               }

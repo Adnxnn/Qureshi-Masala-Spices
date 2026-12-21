@@ -10,7 +10,6 @@ import toast from "react-hot-toast";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Gift, MapPin, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles, Trash2 } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { getCheckoutOptions, getCurrentUser, placeOrder, previewCartTotals, updateUserProfile } from "@/lib/actions";
-import { openCashfreeCheckout } from "@/lib/cashfree-client";
 type CartPreview = Awaited<ReturnType<typeof previewCartTotals>>;
 const cartLines = (items: CartItem[]) => items.map(item => ({ product_id: item.product.id, weight_grams: item.variant.weight_grams, quantity: item.quantity }));
 import { useSiteConfig } from "@/lib/site-config-client";
@@ -366,17 +365,12 @@ Please confirm this order.`,
         return;
       }
 
-      // Prepaid: the order is held while the customer pays on Cashfree.
+      // Prepaid: the order is held while the customer pays by UPI.
       // If they close the payment page, they can retry from My orders.
       if (result.payment) {
         setRedirectingToPayment(true);
         clearCart();
-        try {
-          await openCashfreeCheckout(result.payment);
-        } catch (paymentError) {
-          console.error("Cashfree checkout failed to open:", paymentError);
-          window.location.assign(`/payment/status?order_id=${result.order.id}`);
-        }
+        window.location.assign(`/payment/status?order_id=${result.order.id}`);
         return;
       }
 
@@ -481,7 +475,7 @@ Please confirm this order.`,
               <div className={styles.totals}><div><span>Spices subtotal</span><strong>{money(currentTotals.subtotal)}</strong></div>{preview && preview.applied.length > 0 ? preview.applied.map(offer => <div key={offer.id} className={styles.discount}><span>{offer.code ? `Code ${offer.code}` : offer.name}</span><strong>−{money(offer.amount)}</strong></div>) : currentTotals.discount > 0 && <div className={styles.discount}><span>Discount</span><strong>−{money(currentTotals.discount)}</strong></div>}<div className={styles.totalLine}><span>Product total</span><strong>{money(currentTotals.total)}</strong></div><p>{prepaid ? 'You pay this amount now. Your order is confirmed once payment succeeds.' : 'Delivery charge is quoted separately on WhatsApp before you confirm.'}</p></div>
               {!minimumReached && <p className={styles.minimumHint}>Minimum order {money(MINIMUM_ORDER_AMOUNT)} after discounts · add {money(amountRemaining)} more to continue.</p>}
               {user ? <button type="submit" disabled={isSubmitting || !minimumReached} className={styles.submit}>{prepaid ? <ShieldCheck size={19} /> : <MessageCircle size={19} />} {isSubmitting ? (prepaid ? 'Starting payment…' : 'Sending your request…') : minimumReached ? (prepaid ? `Pay ${money(currentTotals.total)} securely` : 'Send order request') : `Add ${money(amountRemaining)} more`} <ArrowRight size={18} /></button> : <Link href="/login?next=/order" className={styles.submit}>Sign in to place order <ArrowRight size={18} /></Link>}
-              <p className={styles.paymentNote}><ShieldCheck size={16} /> {prepaid ? 'Secure payment by Cashfree: UPI, cards and netbanking.' : 'No payment is collected on this website.'}</p>
+              <p className={styles.paymentNote}><ShieldCheck size={16} /> {prepaid ? 'Pay by UPI: GPay, PhonePe, Paytm or any UPI app.' : 'No payment is collected on this website.'}</p>
             </div>
           </div>
           <div className={styles.help}><span>NEED A HAND?</span><p>Questions about a blend or your order?</p><Link href="/contact">Talk to us <ArrowRight size={16} /></Link></div>
