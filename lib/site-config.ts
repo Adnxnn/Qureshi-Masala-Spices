@@ -3,7 +3,7 @@ export const SITE = {
   tagline: 'Pure Flavour, Endless Taste',
   whatsappNumber: '918762117816',
   email: 'connect@qmsfoods.in',
-  instagram: 'https://www.instagram.com/qureshis_masala',
+  instagram: 'https://www.instagram.com/qmsfoods/',
 } as const
 
 export const WHATSAPP_NUMBER = SITE.whatsappNumber

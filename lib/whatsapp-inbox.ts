@@ -85,20 +85,58 @@ const MAX_CONFIRMATIONS = 1000
 const MAX_AGE_MS = 10 * MIN
 export const MENU_COOLDOWN_MS = 30 * MIN
 export const MENU_REQUEST_COOLDOWN_MS = 1 * MIN
-export const ORDER_COOLDOWN_MS = 10 * MIN
+export const NUDGE_COOLDOWN_MS = 30 * MIN
+export const AWAIT_MS = 30 * MIN
+export const OPEN_MS = 30 * MIN
 export const HANDOFF_MS = 12 * HOUR
+export const MAX_ORDER_TRIES = 2
 
-export type PhoneState = { help?: number; handoff?: number; orders?: Record<string, number>; touched: number }
+// ---- Follow-up answers (sent after the customer gives the details) ----
+export const ACK: Record<MenuId, string> = {
+  order: '\u{1F6D2} Thank you! We have received your order request.\n\nOur team will check availability and the delivery charge, and confirm your order here shortly.',
+  track: '\u{1F4E6} Thank you! We have received your tracking request.\n\nOur team will check the latest status of your order and share an update with you shortly.',
+  confirm: '\u2705 Thank you! We have received your order details.\n\nOur team will review your order and verify its confirmation status. We will get back to you shortly with an update.\n\nThank you for your patience!',
+  payment: '\u{1F4B3} Thank you for sharing the details.\n\nOur team will review your payment query and get back to you shortly.',
+  delivery: '\u{1F69A} Thank you for contacting us.\n\nWe have received your request. Our team will check the delivery details and assist you shortly.',
+  product: '\u{1F336}\uFE0F Thank you for your interest in QMS!\n\nWe have received your query. Our team will be happy to help you with the product information.',
+  return: '\u21A9\uFE0F Thank you for sharing the details.\n\nYour request has been received. Our team will review the issue and contact you regarding the next steps shortly.',
+  team: '\u{1F44B} Thank you for reaching out!\n\nYour request has been forwarded to our team. One of our representatives will get in touch with you shortly.',
+}
+export const ADDED_TEXT = '\u2705 Thanks, we have added this to your request. Our team will reply here shortly.'
+export const ALREADY_TEXT = 'We already have your request. Our team will reply here shortly.'
+export const ASK_ORDER_TEXT = 'Please send your order number (for example, #1041). You can find it in your order confirmation message or email.'
+export const notFoundText = (orderNumber: string) => `Sorry, we couldn't find order #${orderNumber}. Please check the number and send it again (for example, #1041).`
+export const NUDGE_TEXT = 'To help you faster, please choose an option from the menu above (tap *View options*), or send *menu* to see it again.'
+// Used only when the request could not be saved AND the team could not be told.
+export const FAILED_TEXT = 'Sorry, we could not log your request right now. Please try again in a few minutes, or call us on the number in our WhatsApp profile.'
+
+const STATUS_LABEL: Record<string, string> = {
+  awaiting_payment: 'Waiting for payment', pending: 'Received, waiting for confirmation', confirmed: 'Confirmed \u2705', packed: 'Packed',
+  shipped: 'Shipped \u{1F69A}', dispatched: 'Shipped \u{1F69A}', in_transit: 'On the way \u{1F69A}', delivered: 'Delivered', cancelled: 'Cancelled',
+}
+// The acknowledgement, plus the current status when the order is theirs.
+export function ackText(topic: MenuId, order?: { number: string; status?: string; ownerMatch?: boolean }) {
+  const status = order?.ownerMatch && order.status ? STATUS_LABEL[order.status] : undefined
+  return status && (topic === 'track' || topic === 'confirm') ? `${ACK[topic]}\n\nCurrent status of order #${order!.number}: ${status}` : ACK[topic]
+}
+
+export type AwaitingState = { topic: MenuId; at: number; tries: number }
+export type OpenRequest = { id: string; topic: MenuId; order?: string; at: number; followed?: boolean }
+export type PhoneState = { help?: number; handoff?: number; nudged?: number; awaiting?: AwaitingState; open?: OpenRequest; orders?: Record<string, number>; touched: number }
 export type InboxState = {
   ids: Array<{ id: string; t: number }>
   phones: Record<string, PhoneState>
   confirmations: Array<{ id: string; t: number }>
 }
+// What the website found for an order number in the message (looked up before deciding).
+export type OrderLookup = { number: string; result: 'found' | 'not-found' | 'error'; ownerMatch?: boolean; status?: string; orderId?: string }
 export type Reply =
   | { type: 'menu' }
   | { type: 'text'; text: string }
   | { type: 'order'; orderNumber: string; fromCheckout: boolean }
-export type ReplyKind = 'command' | 'menu' | 'choice' | 'order' | 'duplicate' | 'stale' | 'auto-echo' | 'throttled' | 'handoff' | 'empty'
+  | { type: 'request'; requestId: string; topic: MenuId; orderNumber?: string; orderId?: string; details: string; ack: string }
+  | { type: 'append'; requestId: string; topic: MenuId; details: string; reply: string | null }
+export type ReplyKind = 'command' | 'menu' | 'choice' | 'request' | 'append' | 'ask' | 'nudge' | 'order' | 'duplicate' | 'stale' | 'auto-echo' | 'throttled' | 'handoff' | 'empty'
 export type Decision = { kind: ReplyKind; reply: Reply | null; nextState: InboxState }
 
 export const emptyInboxState = (): InboxState => ({ ids: [], phones: {}, confirmations: [] })
@@ -121,7 +159,7 @@ export function pruneInboxState(state: InboxState, now: number): InboxState {
     if (now - phone.touched > KEEP_MS) continue
     const orders: Record<string, number> = {}
     for (const [number, at] of Object.entries(phone.orders ?? {})) if (now - at <= KEEP_MS) orders[number] = at
-    phones[hash] = { help: phone.help, handoff: phone.handoff, orders, touched: phone.touched }
+    phones[hash] = { help: phone.help, handoff: phone.handoff, nudged: phone.nudged, awaiting: phone.awaiting, open: phone.open, orders, touched: phone.touched }
   }
   return {
     ids: state.ids.filter(fresh).slice(-MAX_IDS),
@@ -180,11 +218,15 @@ export function menuChoice(input: { choiceId?: string; text?: string; menuShown:
 }
 
 const squash = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
-const AUTO_TEXTS = [WELCOME_TEXT, TEXT_MENU, ...MENU.map((item) => item.reply)].map(squash)
+const AUTO_TEXTS = [WELCOME_TEXT, TEXT_MENU, ADDED_TEXT, ALREADY_TEXT, ASK_ORDER_TEXT, NUDGE_TEXT, FAILED_TEXT, ...MENU.map((item) => item.reply), ...Object.values(ACK)].map(squash)
 export function isOurAutoText(text: string): boolean {
   const clean = squash(text)
-  return AUTO_TEXTS.includes(clean) || /^thanks! we've noted order #\d+\./.test(clean) || /^\uD83D\uDCE6 your qms order #\d+ /.test(clean)
+  return AUTO_TEXTS.some((auto) => clean === auto || clean.startsWith(auto + ' current status of order #'))
+    || /^thanks! we've noted order #\d+\./.test(clean) || /^\uD83D\uDCE6 your qms order #\d+ /.test(clean) || /^sorry, we couldn't find order #\d+\./.test(clean)
 }
+
+const ORDER_TOPICS: MenuId[] = ['track', 'confirm']
+const label = (topic: MenuId) => MENU.find((item) => item.id === topic)?.title ?? topic
 
 export function decideReply(input: {
   text?: string
@@ -195,6 +237,8 @@ export function decideReply(input: {
   messageId?: string
   phone: string
   timestampMs?: number
+  order?: OrderLookup
+  newId?: string
 }): Decision {
   const { isOwner, now, messageId } = input
   const state = pruneInboxState(input.state, now)
@@ -210,30 +254,77 @@ export function decideReply(input: {
   const hash = hashPhone(input.phone)
   const phone: PhoneState = { ...(withId.phones[hash] ?? { touched: now }), touched: now }
   const save = (patch: Partial<PhoneState>): InboxState => ({ ...withId, phones: { ...withId.phones, [hash]: { ...phone, ...patch } } })
+  const newId = input.newId ?? `${now.toString(36)}-${hash.slice(0, 8)}`
+  const awaiting = phone.awaiting && now - phone.awaiting.at < AWAIT_MS ? phone.awaiting : undefined
+  const openWindow = phone.open?.topic === 'team' ? HANDOFF_MS : OPEN_MS
+  const open = phone.open && now - phone.open.at < openWindow ? phone.open : undefined
+  const restart = /^(menu|start)$/i.test(body.replace(/[^a-z]/gi, ''))
+
+  // A new request, or the same one again (same topic and order while still open).
+  const request = (topic: MenuId, details: string, order?: OrderLookup): Decision => {
+    const number = order?.number
+    if (open && open.topic === topic && (open.order ?? '') === (number ?? '')) {
+      const reply = open.followed ? null : ALREADY_TEXT
+      return result('append', { type: 'append', requestId: open.id, topic: open.topic, details, reply }, save({ awaiting: undefined, open: { ...open, followed: true } }))
+    }
+    const ack = ackText(topic, order ? { number: order.number, status: order.status, ownerMatch: order.ownerMatch } : undefined)
+    return result('request', { type: 'request', requestId: newId, topic, orderNumber: number, orderId: order?.result === 'found' ? order.orderId : undefined, details, ack },
+      save({ awaiting: undefined, open: { id: newId, topic, order: number, at: now }, handoff: topic === 'team' ? now : undefined }))
+  }
 
   // 1. A menu option (list tap, or a number after the text menu).
   const choice = menuChoice({ choiceId: input.choiceId, text: body, menuShown: phone.help !== undefined })
   if (choice) {
+    if (choice === 'team') return request('team', `Chose "${label('team')}" from the menu`)
     const item = MENU.find((entry) => entry.id === choice)!
-    return result('choice', { type: 'text', text: item.reply }, save(choice === 'team' ? { handoff: now } : { handoff: undefined }))
+    return result('choice', { type: 'text', text: item.reply }, save({ awaiting: { topic: choice, at: now, tries: 0 }, handoff: undefined }))
   }
   if (!body) return result('empty', null, save({}))
 
-  // 2. An order number: reply with that order's status (once per 10 minutes per order).
-  const orderNumber = findOrderNumber(body)
-  if (orderNumber) {
-    const last = phone.orders?.[orderNumber]
-    if (last !== undefined && now - last < ORDER_COOLDOWN_MS) return result('throttled', null, save({}))
-    return result('order', { type: 'order', orderNumber, fromCheckout: isCheckoutMessage(body) }, save({ orders: { ...(phone.orders ?? {}), [orderNumber]: now } }))
+  // 2. "menu" / "start" always shows the menu again (after a minute) and ends any waiting step.
+  if (restart) {
+    if (phone.help !== undefined && now - phone.help < MENU_REQUEST_COOLDOWN_MS) return result('throttled', null, save({}))
+    return result('menu', { type: 'menu' }, save({ help: now, awaiting: undefined, handoff: undefined, open: undefined }))
   }
 
-  // 3. The team is handling this chat: stay quiet unless they ask for the menu.
-  const restart = RESTART_WORDS.test(body.replace(/[^a-z]/gi, ''))
-  if (phone.handoff !== undefined && now - phone.handoff < HANDOFF_MS && !restart) return result('handoff', null, save({}))
+  // 3. The website's own "new order" message after checkout.
+  const orderNumber = input.order?.number ?? findOrderNumber(body)
+  if (orderNumber && isCheckoutMessage(body)) {
+    if (phone.orders?.[orderNumber] !== undefined) return result('throttled', null, save({}))
+    return result('order', { type: 'order', orderNumber, fromCheckout: true }, save({ orders: { ...(phone.orders ?? {}), [orderNumber]: now } }))
+  }
 
-  // 4. Anything else: the welcome menu, at most once per 30 minutes
-  //    ("menu", "hi" and similar can bring it back after a minute).
+  // 4. We asked for something: this message is the answer.
+  if (awaiting) {
+    if (ORDER_TOPICS.includes(awaiting.topic)) {
+      const order = input.order && orderNumber ? input.order : undefined
+      const giveUp = awaiting.tries >= MAX_ORDER_TRIES
+      if (!order || order.result === 'not-found') {
+        // Wrong or missing number: ask again, then pass it to the team to check by hand.
+        if (giveUp) return request(awaiting.topic, `${body}\n(Order number could not be matched, please check by hand.)`, order)
+        const text = order ? notFoundText(order.number) : ASK_ORDER_TEXT
+        return result('ask', { type: 'text', text }, save({ awaiting: { ...awaiting, tries: awaiting.tries + 1 } }))
+      }
+      // Found, or the lookup failed (then the team checks it by hand).
+      return request(awaiting.topic, order.result === 'error' ? `${body}\n(Order lookup failed, please check by hand.)` : body, order)
+    }
+    return request(awaiting.topic, body, input.order && input.order.result !== 'not-found' ? input.order : undefined)
+  }
+
+  // 5. An order number on its own: a tracking request.
+  if (orderNumber && input.order) {
+    if (input.order.result === 'not-found') return result('ask', { type: 'text', text: notFoundText(orderNumber) }, save({ awaiting: { topic: 'track', at: now, tries: 1 } }))
+    return request('track', input.order.result === 'error' ? `${body}\n(Order lookup failed, please check by hand.)` : body, input.order)
+  }
+
+  // 6. More messages about a request we already have: add them to it.
+  if (open) {
+    return result('append', { type: 'append', requestId: open.id, topic: open.topic, details: body, reply: open.followed ? null : ADDED_TEXT }, save({ open: { ...open, followed: true } }))
+  }
+
+  // 7. Anything else: the welcome menu (at most every 30 minutes), otherwise a gentle pointer to it.
   const cooldown = isMenuRequest(body) ? MENU_REQUEST_COOLDOWN_MS : MENU_COOLDOWN_MS
-  if (phone.help !== undefined && now - phone.help < cooldown) return result('throttled', null, save({}))
-  return result('menu', { type: 'menu' }, save({ help: now, handoff: restart ? undefined : phone.handoff }))
+  if (phone.help === undefined || now - phone.help >= cooldown) return result('menu', { type: 'menu' }, save({ help: now }))
+  if (phone.nudged !== undefined && now - phone.nudged < NUDGE_COOLDOWN_MS) return result('throttled', null, save({}))
+  return result('nudge', { type: 'text', text: NUDGE_TEXT }, save({ nudged: now }))
 }

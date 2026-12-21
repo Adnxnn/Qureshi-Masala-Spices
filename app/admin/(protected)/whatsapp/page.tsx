@@ -6,6 +6,7 @@ import { adminGetWhatsAppDelivery, adminRunWhatsAppSetup, adminSendWhatsAppTest 
 import type { DeliveryStatus } from '@/lib/whatsapp-delivery'
 import type { TestAlertResult } from '@/lib/whatsapp-server'
 import type { SetupStep } from '@/lib/whatsapp-setup'
+import SupportRequests from '@/components/admin/SupportRequests'
 
 const COMMANDS: Array<[string, string]> = [
   ['confirm 1034', 'Confirm order QMS-1034'],
@@ -70,11 +71,13 @@ export default function WhatsAppPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="royal-title">WhatsApp order alerts</h1>
+        <h1 className="royal-title">WhatsApp</h1>
         <p className="mt-2 text-[15px] leading-6 text-[#4a3d30]">
           Every new order comes to your WhatsApp with <strong>Confirm</strong> and <strong>Reject</strong> buttons. Pressing one changes the order on the website and emails the customer.
         </p>
       </div>
+
+      <SupportRequests />
 
       <section className="rounded-2xl border border-[#e4dccf] bg-white p-5 sm:p-6">
         <h2 className="text-lg font-bold text-[#1f1a14]">Step 1: Press this button</h2>

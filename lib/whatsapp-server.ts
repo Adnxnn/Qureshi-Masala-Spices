@@ -5,7 +5,7 @@ import { formatWeight } from './product-utils'
 import { formatOrderNumber } from './order-number'
 import { createAdminSupabaseClient } from './supabaseAdmin'
 import { claimOrderConfirmation, releaseOrderConfirmation } from './whatsapp-inbox-store'
-import { MENU, MENU_BUTTON, MENU_FOOTER, MENU_SECTION, TEXT_MENU, WELCOME_TEXT } from './whatsapp-inbox'
+import { MENU, MENU_BUTTON, MENU_FOOTER, MENU_SECTION, TEXT_MENU, WELCOME_TEXT, type OrderLookup } from './whatsapp-inbox'
 
 type NewOrderAlertInput = {
   order: Database['public']['Tables']['orders']['Row']
@@ -134,16 +134,23 @@ export async function sendWhatsAppMenu(to: string): Promise<{ ok: boolean; error
   return sendWhatsAppText(to, TEXT_MENU)
 }
 
-// A customer's own order, found by number. Returns null unless the phone saved
-// on the order matches the number that is messaging us, so nobody can look up
-// someone else's order.
-export async function findCustomerOrder(orderNumber: string, fromPhone: string): Promise<{ id: string; status: string } | null> {
+// Looks up an order number from a customer's message. The status is only
+// passed on (ownerMatch) when the phone saved on the order matches the number
+// messaging us, so nobody can see someone else's order. Never throws.
+export async function lookupOrderForCustomer(orderNumber: string, fromPhone: string): Promise<OrderLookup> {
   const number = Number(orderNumber)
-  if (!Number.isSafeInteger(number) || number <= 0) return null
-  const { data } = await (createAdminSupabaseClient() as any).from('orders').select('id, status, customer_phone').eq('order_number', number).maybeSingle()
-  if (!data) return null
-  const saved = normaliseCustomerPhone(data.customer_phone)
-  return saved && saved === normaliseCustomerPhone(fromPhone) ? { id: String(data.id), status: String(data.status) } : null
+  if (!Number.isSafeInteger(number) || number <= 0 || number > 2_000_000_000) return { number: orderNumber, result: 'not-found' }
+  try {
+    const { data, error } = await (createAdminSupabaseClient() as any).from('orders').select('id, status, customer_phone').eq('order_number', number).maybeSingle()
+    if (error) throw error
+    if (!data) return { number: orderNumber, result: 'not-found' }
+    const saved = normaliseCustomerPhone(data.customer_phone)
+    const ownerMatch = Boolean(saved) && saved === normaliseCustomerPhone(fromPhone)
+    return { number: orderNumber, result: 'found', orderId: String(data.id), ownerMatch, status: ownerMatch ? String(data.status) : undefined }
+  } catch (error) {
+    console.error('[WhatsApp] order lookup failed:', error)
+    return { number: orderNumber, result: 'error' }
+  }
 }
 
 // Turns Meta's error JSON into a sentence the shop owner can act on.

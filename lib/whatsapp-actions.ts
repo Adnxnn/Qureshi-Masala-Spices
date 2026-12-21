@@ -5,6 +5,7 @@ import { logActivity } from './activity'
 import { runWhatsAppSetup, type SetupStep } from './whatsapp-setup'
 import { sendTestOrderAlert, type TestAlertResult } from './whatsapp-server'
 import { getDeliveryStatus, type DeliveryStatus } from './whatsapp-delivery'
+import { listSupportRequests, setSupportRequestStatus } from './support-requests'
 
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.qmsfoods.in').replace(/\/$/, '')
 
@@ -31,4 +32,17 @@ export async function adminGetWhatsAppDelivery(messageId: string): Promise<Deliv
   await requireAdminContext('store_settings')
   if (!/^wamid\.[\w=+/-]+$/.test(messageId)) return null
   return getDeliveryStatus(messageId)
+}
+
+// Customer requests from the WhatsApp menu.
+export async function adminListSupportRequests(status: 'open' | 'resolved' | 'all' = 'open') {
+  await requireAdminContext('orders')
+  return listSupportRequests(status === 'resolved' || status === 'all' ? status : 'open')
+}
+
+export async function adminSetSupportRequestStatus(id: string, status: 'open' | 'resolved') {
+  const { actor } = await requireAdminContext('orders')
+  if (!/^[0-9a-f-]{36}$/i.test(id) || (status !== 'open' && status !== 'resolved')) throw new Error('Invalid request.')
+  await setSupportRequestStatus(id, status)
+  await logActivity(actor, { action: 'support_request_status', entityType: 'settings', summary: `Marked a WhatsApp request as ${status}`, after: { id, status } })
 }

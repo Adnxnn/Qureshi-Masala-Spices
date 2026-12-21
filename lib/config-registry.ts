@@ -424,7 +424,7 @@ export const CONFIG_GROUPS = [
       payment_window_minutes: 30,
       whatsapp_number: '918762117816',
       contact_email: 'connect@qmsfoods.in',
-      instagram_url: 'https://www.instagram.com/qureshis_masala',
+      instagram_url: 'https://www.instagram.com/qmsfoods/',
     },
   },
 ] as const satisfies readonly ConfigGroup[]
@@ -473,6 +473,8 @@ export function getConfigGroup(key: string): ConfigGroup | undefined {
 // The old contact address (before the move to qmsfoods.in). Any setting still
 // saved with it shows the new address instead.
 const OLD_CONTACT_EMAIL = /^connect@qureshismasalaspices\.com$/i
+// The old Instagram page; a saved setting with it shows the new page instead.
+const OLD_INSTAGRAM = /^https?:\/\/(www\.)?instagram\.com\/qureshis_masala\/?$/i
 
 export function withDefaults(group: ConfigGroup, value: unknown): Record<string, unknown> {
   const source = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
@@ -483,7 +485,9 @@ export function withDefaults(group: ConfigGroup, value: unknown): Record<string,
       const list = Array.isArray(raw) ? raw : []
       result[field.name] = field.fixedItems ? completeFixedList(list, group.defaults[field.name] as any[]) : list
     } else {
-      result[field.name] = typeof raw === 'string' && OLD_CONTACT_EMAIL.test(raw.trim()) ? 'connect@qmsfoods.in' : raw
+      result[field.name] = typeof raw === 'string' && OLD_CONTACT_EMAIL.test(raw.trim()) ? 'connect@qmsfoods.in'
+        : typeof raw === 'string' && OLD_INSTAGRAM.test(raw.trim()) ? 'https://www.instagram.com/qmsfoods/'
+        : raw
     }
   }
   return result

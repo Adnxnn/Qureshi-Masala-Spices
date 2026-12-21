@@ -1,9 +1,10 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { applyOrderButton, runTextCommand } from '@/lib/whatsapp-commands'
-import { decideReply, emptyInboxState, isOwnerCommand, orderReceivedText, orderStatusText, type InboxState, type Reply } from '@/lib/whatsapp-inbox'
+import { decideReply, emptyInboxState, FAILED_TEXT, findOrderNumber, hashPhone, isOwnerCommand, orderReceivedText, orderStatusText, type InboxState, type OrderLookup, type Reply } from '@/lib/whatsapp-inbox'
 import { claimMessage, loadInbox, saveInbox } from '@/lib/whatsapp-inbox-store'
-import { findCustomerOrder, sendWhatsAppMenu, sendWhatsAppText, whatsAppAdminNumber } from '@/lib/whatsapp-server'
+import { lookupOrderForCustomer, sendWhatsAppMenu, sendWhatsAppText, whatsAppAdminNumber } from '@/lib/whatsapp-server'
+import { appendSupportMessage, markTeamNotified, notifyTeam, saveSupportRequest } from '@/lib/support-requests'
 import { saveDeliveryStatuses } from '@/lib/whatsapp-delivery'
 
 export const runtime = 'nodejs'
@@ -58,18 +59,57 @@ async function handleButton(message: any): Promise<string | null> {
   return null
 }
 
-// Sends one customer-facing reply: the menu, a fixed answer, or an order's status.
-async function sendReply(to: string, reply: Reply, state: InboxState) {
-  if (reply.type === 'menu') return sendWhatsAppMenu(to)
-  if (reply.type === 'text') return sendWhatsAppText(to, reply.text)
-  const order = await findCustomerOrder(reply.orderNumber, to).catch(() => null)
-  // The website's own "new order" message: the order-received template already thanked them.
-  if (order && reply.fromCheckout && state.confirmations.some((entry) => entry.id === order.id)) return { ok: true }
-  return sendWhatsAppText(to, order ? orderStatusText(reply.orderNumber, order.status) : orderReceivedText(reply.orderNumber))
+// If a request could not be saved or sent to the team, forget it so the
+// customer's next message starts again (and we never claim it was received).
+async function forgetRequest(phone: string, topic: string) {
+  try {
+    const state = await loadInbox()
+    const entry = state.phones[hashPhone(phone)]
+    if (!entry) return
+    entry.open = undefined
+    if (topic !== 'team') entry.awaiting = { topic: topic as any, at: Date.now(), tries: 0 }
+    await saveInbox(state)
+  } catch (error) {
+    console.error('[WhatsApp webhook] could not reset the request state:', error)
+  }
 }
 
-async function handleCustomerMessage(message: any, from: string, isOwner: boolean, input: { text?: string; choiceId?: string }) {
+// Sends one customer-facing reply: the menu, a fixed answer, an order's status,
+// or the acknowledgement for a support request (after saving it and telling the team).
+async function sendReply(to: string, reply: Reply, state: InboxState, name: string | null): Promise<{ ok: boolean; error?: string }> {
+  if (reply.type === 'menu') return sendWhatsAppMenu(to)
+  if (reply.type === 'text') return sendWhatsAppText(to, reply.text)
+  if (reply.type === 'request') {
+    const request = { id: reply.requestId, phone: to, name, topic: reply.topic, orderNumber: reply.orderNumber, orderId: reply.orderId, details: reply.details }
+    const [saved, notified] = await Promise.all([saveSupportRequest(request), notifyTeam(request)])
+    if (saved && notified) await markTeamNotified(reply.requestId)
+    if (!saved && !notified) {
+      console.error(`[WhatsApp webhook] request ${reply.requestId} (${reply.topic}) was not saved and the team was not told`)
+      await forgetRequest(to, reply.topic)
+      return sendWhatsAppText(to, FAILED_TEXT)
+    }
+    if (!notified) console.error(`[WhatsApp webhook] request ${reply.requestId} saved, but the team notification failed`)
+    return sendWhatsAppText(to, reply.ack)
+  }
+  if (reply.type === 'append') {
+    const added = await appendSupportMessage(reply.requestId, reply.details)
+    // Tell the team about the first follow-up, or about any follow-up we could not save.
+    const notified = added && reply.reply === null ? true : await notifyTeam({ id: reply.requestId, phone: to, name, topic: reply.topic, details: reply.details, followUp: true })
+    if (!added && !notified) return reply.reply ? sendWhatsAppText(to, FAILED_TEXT) : { ok: true }
+    return reply.reply ? sendWhatsAppText(to, reply.reply) : { ok: true }
+  }
+  const order = await lookupOrderForCustomer(reply.orderNumber, to)
+  // The website's own "new order" message: the order-received template already thanked them.
+  if (order.result === 'found' && reply.fromCheckout && state.confirmations.some((entry) => entry.id === order.orderId)) return { ok: true }
+  return sendWhatsAppText(to, order.result === 'found' && order.ownerMatch && order.status ? orderStatusText(reply.orderNumber, order.status) : orderReceivedText(reply.orderNumber))
+}
+
+async function handleCustomerMessage(message: any, from: string, isOwner: boolean, input: { text?: string; choiceId?: string; name?: string | null }) {
   const seconds = Number(message?.timestamp)
+  // Look up any order number first, so the decision knows if it exists.
+  const text = input.text ?? ''
+  const number = text && !(isOwner && isOwnerCommand(text)) ? findOrderNumber(text) : null
+  const order: OrderLookup | undefined = number ? await lookupOrderForCustomer(number, from) : undefined
   let state = emptyInboxState()
   let canSave = true
   try {
@@ -88,6 +128,8 @@ async function handleCustomerMessage(message: any, from: string, isOwner: boolea
     messageId: message?.id,
     phone: from,
     timestampMs: Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined,
+    order,
+    newId: randomUUID(),
   })
   if (decision.kind === 'duplicate' || decision.kind === 'stale') return
   // Record first, then reply, so retries and parallel instances do not double-send.
@@ -105,18 +147,18 @@ async function handleCustomerMessage(message: any, from: string, isOwner: boolea
     return
   }
   if (decision.reply) {
-    const sent = await sendReply(from, decision.reply, decision.nextState)
+    const sent = await sendReply(from, decision.reply, decision.nextState, input.name ?? null)
     if (!sent.ok) console.error(`[WhatsApp webhook] auto reply (${decision.kind}) not sent: ${sent.error ?? 'unknown error'}`)
   }
 }
 
-async function handleMessage(message: any, from: string, adminNumber: string) {
+async function handleMessage(message: any, from: string, adminNumber: string, name: string | null) {
   const isOwner = Boolean(adminNumber) && from === adminNumber
   const type = String(message?.type ?? '')
-  if (type === 'text') return handleCustomerMessage(message, from, isOwner, { text: message?.text?.body ?? '' })
+  if (type === 'text') return handleCustomerMessage(message, from, isOwner, { text: message?.text?.body ?? '', name })
   // A tap on the QMS welcome menu (anyone).
   const listId: string = message?.interactive?.list_reply?.id ?? ''
-  if (type === 'interactive' && listId.startsWith('menu:')) return handleCustomerMessage(message, from, isOwner, { choiceId: listId })
+  if (type === 'interactive' && listId.startsWith('menu:')) return handleCustomerMessage(message, from, isOwner, { choiceId: listId, name })
   // Buttons only ever act for the owner.
   if (isOwner && (type === 'button' || type === 'interactive')) {
     if (message?.id && !(await claimMessage(message.id).catch(() => true))) return
@@ -161,6 +203,13 @@ export async function POST(request: NextRequest) {
 
   const adminNumber = whatsAppAdminNumber()
   const messages: any[] = payload?.entry?.flatMap((entry: any) => entry?.changes?.flatMap((change: any) => change?.value?.messages ?? []) ?? []) ?? []
+  // WhatsApp profile names, by number (when the customer has set one).
+  const names = new Map<string, string>()
+  for (const entry of payload?.entry ?? []) for (const change of entry?.changes ?? []) for (const contact of change?.value?.contacts ?? []) {
+    const id = digitsOnly(String(contact?.wa_id ?? ''))
+    const profile = String(contact?.profile?.name ?? '').trim()
+    if (id && profile) names.set(id, profile.slice(0, 120))
+  }
 
   // Delivery reports for messages sent to the owner (delivered / read / failed).
   const statuses: any[] = payload?.entry?.flatMap((entry: any) => entry?.changes?.flatMap((change: any) => change?.value?.statuses ?? []) ?? []) ?? []
@@ -178,7 +227,7 @@ export async function POST(request: NextRequest) {
     if (!from || from === businessId) continue // ignore our own number / echoes
     if (!firstTime(message?.id)) continue
     try {
-      await handleMessage(message, from, adminNumber)
+      await handleMessage(message, from, adminNumber, names.get(from) ?? null)
     } catch (error) {
       console.error('[WhatsApp webhook] Processing failed:', error)
       // Only the owner is ever told about problems, never customers.

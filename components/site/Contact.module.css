@@ -31,6 +31,7 @@
 .line:first-of-type .heat { color: var(--qms-turmeric); }
 .heat svg { width: 18px; height: 18px; fill: currentColor; }
 .heat .off { opacity: .22; }
+.lineArrow { margin-left: auto; flex-shrink: 0; width: 20px; height: 20px; color: var(--qms-chilli); }
 
 /* Moving strip */
 .marquee { background: var(--qms-ink); color: var(--qms-turmeric); border-block: 3px solid var(--qms-ink); overflow: hidden; padding: 14px 0; transform: rotate(-1deg); margin: 0 -10px; }

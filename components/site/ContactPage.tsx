@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, CheckCircle2, ChefHat, Flame, Gift, Mail, MessageCircle, Package, Phone, Store } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, ChefHat, Flame, Gift, Instagram, Mail, MessageCircle, Package, Phone, Store } from 'lucide-react'
 import { useSiteConfig } from '@/lib/site-config-client'
 import styles from './Contact.module.css'
 import SpiceJourney from './SpiceJourney'
@@ -66,6 +66,11 @@ export default function ContactPage() {
               <span className={styles.lineBody}><strong>Email us</strong><small>{business.contact_email}. Longer questions</small></span>
               <span className={styles.heat} aria-hidden="true"><Flame /><Flame className={styles.off} /><Flame className={styles.off} /></span>
             </a>
+            {business.instagram_url && <a className={styles.line} href={business.instagram_url} target="_blank" rel="noopener noreferrer">
+              <span className={styles.lineIcon}><Instagram /></span>
+              <span className={styles.lineBody}><strong>Follow us on Instagram</strong><small>@qmsfoods. Recipes, new launches and offers</small></span>
+              <ArrowUpRight className={styles.lineArrow} aria-hidden="true" />
+            </a>}
           </div>
         </div>
       </div>

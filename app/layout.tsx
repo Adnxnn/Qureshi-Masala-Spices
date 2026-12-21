@@ -50,7 +50,7 @@ const STRUCTURED_DATA = {
       description: BRAND_DESCRIPTION,
       email: 'connect@qmsfoods.in',
       address: { '@type': 'PostalAddress', addressRegion: 'Coorg, Karnataka', addressCountry: 'IN' },
-      sameAs: ['https://www.instagram.com/qureshis_masala'],
+      sameAs: ['https://www.instagram.com/qmsfoods/'],
     },
   ],
 }
