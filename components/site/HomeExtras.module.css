@@ -68,10 +68,11 @@
 .processStep h3 { font-weight: 800; letter-spacing: -.02em; }
 .processStep p { color: #4d3b2d; }
 
-.reviews { background: var(--qms-ink); color: #fff4e0; border-block: 3px solid var(--qms-ink); }
-.reviews :global(h2) { color: #fff4e0; }
+/* Light background: the Google widget draws its heading and reviewer names in dark text. */
+.reviews { background: var(--qms-blush); color: var(--qms-ink); border-block: 3px solid var(--qms-ink); }
+.reviews :global(h2) { color: var(--qms-ink); }
 @media (max-width: 600px) {
   .dealBadge { width: 72px; height: 72px; font-size: 16px; top: -10px; left: -6px; }
   .processStep { box-shadow: 3px 3px 0 var(--qms-ink); }
 }
-.reviewWidget { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+.reviewWidget { max-width: 1200px; margin: 0 auto; padding: 0 20px; min-height: 320px; }
