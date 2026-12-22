@@ -28,20 +28,7 @@
 .processStep p { color: var(--sf-muted); font-size: 14px; line-height: 1.65; }
 
 .reviews { padding: 80px 0; background: #17130f; border-block: 1px solid #ffffff0d; overflow: hidden; }
-.track { display: flex; gap: 18px; width: max-content; animation: scroll var(--duration, 60s) linear infinite; }
-.reviews:hover .track, .track:focus-within { animation-play-state: paused; }
-.reviewCard { width: 340px; flex-shrink: 0; padding: 26px; border: 1px solid var(--sf-line); border-radius: 20px; background: #1b231b; }
-.stars { display: flex; gap: 3px; margin-bottom: 14px; color: #d9ba79; }
-.reviewCard blockquote { font-family: var(--font-display); font-size: 19px; line-height: 1.45; margin-bottom: 18px; }
-.reviewCard figcaption { color: var(--sf-muted); font-size: 13px; }
-.reviewCard figcaption strong { color: #f4ede0; font-weight: 600; }
 
-@keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .track { animation: none; width: auto; flex-wrap: wrap; justify-content: center; }
-  .track [aria-hidden='true'] { display: none; }
-}
 
 @media (max-width: 860px) {
   .dealInner { grid-template-columns: 1fr; gap: 28px; }
@@ -51,7 +38,6 @@
 
 @media (max-width: 600px) {
   .deal, .process, .reviews { padding: 56px 0; }
-  .reviewCard { width: 280px; padding: 22px; }
   .price { font-size: 34px; }
 }
 
@@ -84,25 +70,8 @@
 
 .reviews { background: var(--qms-ink); color: #fff4e0; border-block: 3px solid var(--qms-ink); }
 .reviews :global(h2) { color: #fff4e0; }
-.reviewCard { background: #fff4e0; color: var(--qms-ink); border: 2px solid #000; box-shadow: 5px 5px 0 var(--qms-chilli); }
-.reviewCard:nth-child(even) { transform: rotate(1deg); box-shadow: 5px 5px 0 var(--qms-turmeric); }
-.reviewCard:nth-child(odd) { transform: rotate(-1deg); }
-.stars { color: var(--qms-chilli); }
-.reviewCard blockquote { font-weight: 600; }
-.reviewCard figcaption { color: #6d5848; }
-.reviewCard figcaption strong { color: var(--qms-ink); }
 @media (max-width: 600px) {
   .dealBadge { width: 72px; height: 72px; font-size: 16px; top: -10px; left: -6px; }
   .processStep { box-shadow: 3px 3px 0 var(--qms-ink); }
 }
-
-/* Google rating next to the reviews heading */
-.googleSummary { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-.googleRating { display: inline-flex; align-items: center; gap: 12px; padding: 10px 16px; border: 2px solid #fff4e0; border-radius: 14px; color: #fff4e0; text-decoration: none; }
-.googleRating:hover { border-color: var(--qms-turmeric); }
-.googleRating .stars { margin-bottom: 4px; color: var(--qms-turmeric); }
-.googleRating > span:last-child { display: flex; flex-direction: column; font-size: 13px; }
-.googleScore { font: 800 34px/1 var(--font-display); }
-.reviewCard figcaption a { color: inherit; text-decoration: none; }
-.reviewCard figcaption a:hover strong { text-decoration: underline; }
-.googleCredit { margin: 18px auto 0; padding: 0 20px; max-width: 1200px; font-size: 12px; color: #fff4e0a6; }
+.reviewWidget { max-width: 1200px; margin: 0 auto; padding: 0 20px; }

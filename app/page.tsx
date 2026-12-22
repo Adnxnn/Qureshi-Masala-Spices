@@ -20,8 +20,6 @@ import { getActiveDeal, getStoreSettings } from '@/lib/store-settings'
 import { getSiteConfigs } from '@/lib/site-config-server'
 import BannerSlot from '@/components/site/BannerSlot'
 import type { HomepageSectionId } from '@/lib/config-registry'
-import { getPublishedReviews } from '@/lib/reviews'
-import { getGoogleReviews, GOOGLE_REVIEW_URL } from '@/lib/google-reviews'
 import { isBestSeller } from '@/lib/product-utils'
 import { isSoldOut } from '@/lib/stock'
 import { isCombo } from '@/lib/combos'
@@ -40,7 +38,7 @@ const categories = [
 ]
 
 export default async function HomePage() {
-  const [products, recipes, settings, reviews, googleReviews] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings(), getPublishedReviews(), getGoogleReviews()])
+  const [products, recipes, settings] = await Promise.all([getProducts(), getPublicRecipes().catch(() => []), getStoreSettings()])
   const { features, homepage_layout: layout, banners } = await getSiteConfigs()
   const available = products.filter(product => !isSoldOut(product))
   const combos = available.filter(product => isCombo(product))
@@ -127,7 +125,7 @@ export default async function HomePage() {
       <div className={styles.storyCopy}><p className={styles.eyebrow}>More than a meal</p><h2>Some stories<br />are told<br /><em>through flavour.</em></h2><p>A familiar aroma. A recipe passed around the family. One more serving shared across the table. These are the moments that inspire QMS.</p><p>We believe the right blend is the beginning of a meal worth remembering.</p><Link href="/our-story" className={styles.outlineButton}>Meet QMS <ArrowUpRight size={18} /></Link></div>
     </section>
     </>,
-    reviews: <HomeReviews reviews={reviews} google={googleReviews} reviewUrl={GOOGLE_REVIEW_URL} />,
+    reviews: <HomeReviews />,
     recipes: features.show_recipes && recipeSelection.length > 0 ? <section className={styles.recipeSection} aria-labelledby="home-recipes-title"><div className={styles.container}>
       <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>From spice to supper</p><h2 id="home-recipes-title">The next thing<br /><em>worth making.</em></h2></div><Link href="/recipes" className={styles.textLink}>See every recipe <ArrowUpRight size={18} /></Link></div>
       <div className={styles.recipeGrid}>{recipeSelection.map((recipe, index) => { const image = recipe.thumbnail_url || recipe.recipe_products?.[0]?.products?.image_url; return <Link href={`/recipes/${recipe.slug}`} key={recipe.id} className={styles.recipeCard}><div className={styles.recipeImage}>{image ? <Image src={image} alt="" fill sizes="(max-width: 767px) 82vw, 32vw" /> : <Leaf size={55} aria-hidden="true" />}<span>0{index + 1} / COOK WITH CHARACTER</span></div><div className={styles.recipeInfo}><p>{recipe.cuisine_or_category || (recipe.is_vegetarian ? 'Vegetarian' : 'From our kitchen')}{recipe.total_time ? <> <span aria-hidden="true">·</span> <Clock3 size={13} /> {recipe.total_time} min</> : null}</p><h3>{recipe.name}</h3><span>Explore recipe <ArrowUpRight size={18} /></span></div></Link> })}</div>
